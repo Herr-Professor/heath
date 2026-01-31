@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Season Sim — Race Viewer</title>
+  <style>
+    :root {
+      --bg: #0c0f12;
+      --panel: #141922;
+      --accent: #e10600;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto; background: var(--bg); color: var(--text); }
+    header { padding: 16px 20px; border-bottom: 1px solid #222; display:flex; gap:16px; align-items:center; flex-wrap: wrap; }
+    h1 { font-size: 18px; margin: 0; }
+    .controls { display:flex; gap:12px; align-items:center; flex-wrap: wrap; }
+    select, input { background: var(--panel); color: var(--text); border: 1px solid #2a3342; padding: 6px 8px; border-radius: 6px; }
+    button { background: var(--accent); color: #fff; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #2a3342; }
+    main { display:grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px; }
+    .panel { background: var(--panel); border: 1px solid #1f2633; border-radius: 10px; padding: 12px; }
+    .list { max-height: calc(100vh - 140px); overflow: auto; }
+    .row { display:flex; justify-content:space-between; padding: 6px 8px; border-bottom: 1px solid #1f2633; }
+    .row:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .canvas-grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    canvas { width: 100%; height: 52vh; background: #0b0e13; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Season Sim — Race Viewer</h1>
+    <div class="controls">
+      <label>Event
+        <select id="event"></select>
+      </label>
+      <label>Stride
+        <input id="stride" type="number" value="10" min="1" />
+      </label>
+      <label>Speed
+        <input id="speed" type="number" value="1" min="0.25" step="0.25" />
+      </label>
+      <button id="load">Load</button>
+      <button id="play" class="secondary">Play</button>
+      <button id="pause" class="secondary">Pause</button>
+    </div>
+  </header>
+  <main>
+    <div class="panel">
+      <div class="muted">Leaderboard (last frame)</div>
+      <div id="leaderboard" class="list"></div>
+    </div>
+    <div class="panel">
+      <div class="canvas-grid">
+        <div>
+          <canvas id="track" width="700" height="700"></canvas>
+          <div class="muted">Track map + cars (live playback)</div>
+        </div>
+        <div>
+          <canvas id="chart" width="700" height="700"></canvas>
+          <div class="muted">X = time bin, Y = position (1 at top)</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+<script>
+const eventSelect = document.getElementById('event');
+const strideInput = document.getElementById('stride');
+const loadBtn = document.getElementById('load');
+const leaderboard = document.getElementById('leaderboard');
+const chartCanvas = document.getElementById('chart');
+const chartCtx = chartCanvas.getContext('2d');
+const trackCanvas = document.getElementById('track');
+const trackCtx = trackCanvas.getContext('2d');
+const playBtn = document.getElementById('play');
+const pauseBtn = document.getElementById('pause');
+const speedInput = document.getElementById('speed');
+
+let raceRecords = [];
+let trackRef = null;
+let frames = [];
+let frameIndex = 0;
+let playing = false;
+let animationHandle = null;
+
+async function fetchEvents() {
+  const res = await fetch('/api/events');
+  const data = await res.json();
+  data.events.forEach(ev => {
+    const opt = document.createElement('option');
+    opt.value = ev; opt.textContent = ev;
+    eventSelect.appendChild(opt);
+  });
+}
+
+function drawChart(records) {
+  chartCtx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+  if (!records.length) return;
+
+  const times = [...new Set(records.map(r => r.time_bin))].sort((a,b)=>a-b);
+  const drivers = [...new Set(records.map(r => r.driver))];
+  const maxPos = Math.max(...records.map(r => r.position));
+
+  const timeIndex = new Map(times.map((t,i)=>[t,i]));
+  const colors = new Map();
+  drivers.forEach((d,i)=>colors.set(d, `hsl(${(i*360/drivers.length)|0},70%,60%)`));
+
+  const w = chartCanvas.width - 40;
+  const h = chartCanvas.height - 40;
+  const x0 = 30, y0 = 10;
+
+  // draw axes
+  chartCtx.strokeStyle = '#1f2633';
+  chartCtx.beginPath();
+  chartCtx.rect(x0, y0, w, h);
+  chartCtx.stroke();
+
+  // plot driver positions
+  drivers.forEach(driver => {
+    const pts = records.filter(r => r.driver === driver)
+      .sort((a,b)=>a.time_bin-b.time_bin);
+    chartCtx.strokeStyle = colors.get(driver);
+    chartCtx.beginPath();
+    pts.forEach((p, idx) => {
+      const x = x0 + (timeIndex.get(p.time_bin) / (times.length-1 || 1)) * w;
+      const y = y0 + ((p.position-1) / (maxPos-1 || 1)) * h;
+      if (idx === 0) chartCtx.moveTo(x, y);
+      else chartCtx.lineTo(x, y);
+    });
+    chartCtx.stroke();
+  });
+}
+
+function updateLeaderboard(records) {
+  leaderboard.innerHTML = '';
+  if (!records.length) return;
+  const maxTime = Math.max(...records.map(r => r.time_bin));
+  const last = records.filter(r => r.time_bin === maxTime)
+    .sort((a,b)=>a.position-b.position);
+  last.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<span>#${r.position} ${r.driver}</span><span>${r.gap_to_leader_m.toFixed(0)}m</span>`;
+    leaderboard.appendChild(row);
+  });
+}
+
+async function loadRace() {
+  const ev = eventSelect.value;
+  const stride = strideInput.value || '1';
+  const res = await fetch(`/api/race?event=${encodeURIComponent(ev)}&stride=${encodeURIComponent(stride)}`);
+  const data = await res.json();
+  raceRecords = data.records || [];
+
+  const trackRes = await fetch(`/api/track?event=${encodeURIComponent(ev)}`);
+  trackRef = await trackRes.json();
+
+  drawChart(raceRecords);
+  updateLeaderboard(raceRecords);
+  buildFrames();
+  frameIndex = 0;
+  drawTrackFrame(frames[frameIndex] || []);
+}
+
+function buildFrames() {
+  const times = [...new Set(raceRecords.map(r => r.time_bin))].sort((a,b)=>a-b);
+  frames = times.map(t => raceRecords.filter(r => r.time_bin === t));
+}
+
+function sToPoint(sVal) {
+  if (!trackRef || !trackRef.s || !trackRef.ref_points) return null;
+  const sArr = trackRef.s;
+  const pts = trackRef.ref_points;
+  // binary search for closest s
+  let lo = 0, hi = sArr.length - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (sArr[mid] < sVal) lo = mid + 1;
+    else hi = mid;
+  }
+  return pts[Math.max(0, Math.min(lo, pts.length - 1))];
+}
+
+function drawTrackFrame(frame) {
+  trackCtx.clearRect(0, 0, trackCanvas.width, trackCanvas.height);
+  if (!trackRef || !trackRef.ref_points) return;
+  const pts = trackRef.ref_points;
+  const xs = pts.map(p => p[0]);
+  const ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const pad = 20;
+  const w = trackCanvas.width - pad * 2;
+  const h = trackCanvas.height - pad * 2;
+  const scale = Math.min(w / (maxX - minX || 1), h / (maxY - minY || 1));
+
+  function toScreen(p) {
+    const x = pad + (p[0] - minX) * scale;
+    const y = pad + (maxY - p[1]) * scale;
+    return [x, y];
+  }
+
+  // draw track
+  trackCtx.strokeStyle = '#1f2633';
+  trackCtx.beginPath();
+  pts.forEach((p, i) => {
+    const [x, y] = toScreen(p);
+    if (i === 0) trackCtx.moveTo(x, y);
+    else trackCtx.lineTo(x, y);
+  });
+  trackCtx.stroke();
+
+  // draw cars
+  frame.forEach((r, idx) => {
+    const p = sToPoint(r.s);
+    if (!p) return;
+    const [x, y] = toScreen(p);
+    trackCtx.fillStyle = '#e10600';
+    trackCtx.beginPath();
+    trackCtx.arc(x, y, 3, 0, Math.PI * 2);
+    trackCtx.fill();
+  });
+}
+
+function tick() {
+  if (!playing) return;
+  const speed = parseFloat(speedInput.value || '1');
+  frameIndex = Math.min(frameIndex + Math.max(1, Math.floor(speed)), frames.length - 1);
+  const frame = frames[frameIndex] || [];
+  drawTrackFrame(frame);
+  updateLeaderboard(frame);
+  if (frameIndex < frames.length - 1) {
+    animationHandle = requestAnimationFrame(tick);
+  }
+}
+
+playBtn.addEventListener('click', () => {
+  if (!playing) {
+    playing = true;
+    tick();
+  }
+});
+
+pauseBtn.addEventListener('click', () => {
+  playing = false;
+  if (animationHandle) cancelAnimationFrame(animationHandle);
+});
+
+loadBtn.addEventListener('click', loadRace);
+fetchEvents().then(loadRace);
+</script>
+</body>
+</html>

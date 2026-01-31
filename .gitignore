@@ -1,0 +1,11 @@
+# data + caches
+season_sim/data/source/
+season_sim/data/parquet/
+season_sim/data/cache/
+
+# python
+__pycache__/
+*.pyc
+
+# env
+.venv/

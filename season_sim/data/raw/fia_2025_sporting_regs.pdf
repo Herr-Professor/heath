@@ -1,0 +1,223 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en" dir="ltr">
+
+<head profile="http://www.w3.org/1999/xhtml/vocab">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="apple-touch-icon" sizes="180x180" href="/.maintenance/files/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/.maintenance/files/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/.maintenance/files/favicon-16x16.png">
+  <link rel="manifest" href="/.maintenance/files/site.webmanifest">
+  <link rel="canonical" href="https://www.fia.com/" />
+  <link rel="shortlink" href="https://www.fia.com/" />
+  <title>Federation Internationale de l'Automobile</title>
+
+  <style>
+    /*! CSS Used from: Embedded ; media=all */
+    @media all{
+      .clearfix:after{content:".";display:block;height:0;clear:both;visibility:hidden;}
+      ul.menu{border:none;list-style:none;text-align:left;}
+      ul.menu li{margin:0 0 0 0.5em;}
+      ul li.leaf{list-style-image:url(/.maintenance/files/menu-leaf.png);list-style-type:square;}
+      li.leaf{padding:0.2em 0.5em 0 0;margin:0;}
+      img{border:0;}
+    }
+    @media all{
+      body{height:100%;}
+      *,*:before,*:after{-webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box;}
+      body{font-size:14px;}
+      body{background:#ffffff;color:#003063;padding:0;margin:0;font-family:"MyriadPro-Regular", "Arial";font-weight:normal;font-style:normal;line-height:1.5;position:relative;cursor:auto;}
+      a:hover{cursor:pointer;}
+      img{max-width:100%;height:auto;}
+      img{-ms-interpolation-mode:bicubic;}
+      .clearfix:before,.clearfix:after{content:" ";display:table;}
+      .clearfix:after{clear:both;}
+      img{display:inline-block;vertical-align:middle;}
+      div,ul,li{margin:0;padding:0;}
+      a{color:#008CBA;text-decoration:none;line-height:inherit;}
+      a:hover,a:focus{color:#0078a0;}
+      a img{border:none;}
+      ul{font-size:1rem;line-height:1.5;margin-bottom:1.42857rem;list-style-position:outside;font-family:inherit;}
+      ul{margin-left:1.1rem;}
+      @media print{
+        *{box-shadow:none!important;text-shadow:none!important;}
+        a,a:visited{text-decoration:underline;}
+        a[href]:after{content:" (" attr(href) ")";}
+        img{page-break-inside:auto;}
+      }
+      body *,body :focus,a{outline:none;}
+      .service-links{display:block;float:left;}
+      .service-links ul{display:inline-block;vertical-align:middle;}
+      a{color:#00b4e1;}
+      img{max-width:100%;border:none;}
+      .service-links{display:none;float:left;width:auto;}
+      .service-links ul,.service-links ul li{margin:0;padding:0;list-style:none;}
+      .service-links ul{display:inline-block;vertical-align:middle;}
+      .service-links ul:before,.service-links ul:after{content:" ";display:table;}
+      .service-links ul:after{clear:both;}
+      .service-links ul li{width:36px;height:36px;display:block;float:left;margin-left:5px;}
+      .service-links a{position:relative;display:block;width:100%;height:100%;text-align:left;text-indent:-10000px;overflow:hidden;-moz-transition:background-color 0.2s linear;-o-transition:background-color 0.2s linear;-webkit-transition:background-color 0.2s linear;transition:background-color 0.2s linear;}
+      .service-links a:after{position:absolute;top:0;left:0;display:block;width:100%;height:100%;text-align:center;text-indent:0;line-height:36px;font-size:0.92857rem;color:#ffffff;-moz-transition:color 0.2s linear;-o-transition:color 0.2s linear;-webkit-transition:color 0.2s linear;transition:color 0.2s linear;}
+      .service-links .service-links-facebook{background-color:#00539d;}
+      .service-links .service-links-facebook:after{font-family:FontAwesome;font-weight:normal;font-style:normal;text-decoration:inherit;-webkit-font-smoothing:antialiased;*margin-right:.3em;content:"";}
+      .service-links .service-links-twitter{background-color:#39a9e0;}
+      .service-links .service-links-twitter:after{font-family:FontAwesome;font-weight:normal;font-style:normal;text-decoration:inherit;-webkit-font-smoothing:antialiased;*margin-right:.3em;content:"";}
+      .service-links .service-links-youtube{background-color:#de5543;}
+      .service-links .service-links-youtube:after{font-family:FontAwesome;font-weight:normal;font-style:normal;text-decoration:inherit;-webkit-font-smoothing:antialiased;*margin-right:.3em;content:"";}
+      .service-links .service-links-tiktok{background-color:#136d9d;}
+      .service-links .service-links-tiktok:after{font-family:FontAwesome;font-weight:normal;font-style:normal;text-decoration:inherit;-webkit-font-smoothing:antialiased;*margin-right:.3em;content:"";}
+      .service-links .service-links-instagram{background-color:#3f729b;}
+      .service-links .service-links-instagram:after{font-family:FontAwesome;font-weight:normal;font-style:normal;text-decoration:inherit;-webkit-font-smoothing:antialiased;*margin-right:.3em;content:"";}
+      @media all and (min-width: 768px){
+        .service-links{display:block;}
+        .service-links .service-links-facebook:hover{background-color:#004684;}
+        .service-links .service-links-twitter:hover{background-color:#239fdd;}
+        .service-links .service-links-youtube:hover{background-color:#da412d;}
+        .service-links .service-links-linkedin:hover{background-color:#105d86;}
+        .service-links .service-links-instagram:hover{background-color:#386589;}
+      }
+      #header{position:relative;padding:10px 0.71429rem;background-color:#ffffff;z-index:100;height:80px;}
+      #header .header-wrapper{display:table;width:100%;height:100%;margin-right:auto;margin-left:auto;}
+      #header .header-top{display:table-cell;vertical-align:middle;}
+      #header .header-top-right{display:none;}
+      #header .header-logo .logo_big{display:none;}
+      #header .header-logo img{max-height:100%;}
+      @media all and (min-width: 940px){
+        #header{padding:10px 2.14286rem 0 2.14286rem;height:auto;}
+        #header .header-logo a{display:block;height:100%;}
+        #header .header-logo .logo_big{display:block;}
+        #header .header-wrapper{display:block;height:auto;position:relative;}
+        #header .header-top{display:table;width:100%;-moz-transition:all 0.2s;-o-transition:all 0.2s;-webkit-transition:all 0.2s;transition:all 0.2s;}
+        #header .header-logo,#header .header-top-right{display:table-cell;vertical-align:middle;}
+        #header .header-logo{width:40%;}
+        #header .header-top-right{width:60%;}
+        #header .header-top-right:before,#header .header-top-right:after{content:" ";display:table;}
+        #header .header-top-right:after{clear:both;}
+        #header .right-content{float:right;}
+        #header .right-content:before,#header .right-content:after{content:" ";display:table;}
+        #header .right-content:after{clear:both;}
+        #header .service-links{float:left;}
+        #header .service-links ul.menu{display:inline-block;vertical-align:middle;}
+      }
+      @media all and (min-width: 1280px){
+        #header{padding-left:3.57143rem;padding-right:3.57143rem;}
+        #header .header-wrapper{max-width:1500px;margin-left:auto;margin-right:auto;}
+        #header .header-logo{width:auto;}
+      }
+      @media all and (max-width: 1140px){
+        .service-links{margin-left:-2px!important;}
+        .service-links:before{display:none!important;}
+      }
+      #page-footer{clear:both;background-color:#f1f4f5;}
+      #page-footer .footer-inner{width:100%;margin-left:auto;margin-right:auto;margin-top:0;margin-bottom:0;max-width:68.57143rem;padding-top:30px;padding-bottom:30px;text-align:center;}
+      #page-footer .footer-inner:before,#page-footer .footer-inner:after{content:" ";display:table;}
+      #page-footer .footer-inner:after{clear:both;}
+      #page-footer .copy{display:inline-block;}
+      #page-footer .copy{padding-left:0.57143rem;line-height:33px;text-transform:uppercase;font-family:'Futura PT Medium';font-weight:normal;font-size:0.92857rem;color:#bcbec0;}
+      @media all and (min-width: 512px){
+        #page-footer .copy{padding-left:1.07143rem;line-height:50px;font-size:1.42857rem;}
+      }
+      @media all and (min-width: 768px){
+        #page-footer .footer-inner{padding-top:40px;padding-bottom:40px;}
+        #page-footer .copy{float:left;}
+      }
+      /*! end @import */
+    }
+    /*! CSS Used fontfaces */
+    @font-face {
+      font-family: "Myriad Pro Regular";
+      src: url("https://use.typekit.net/af/cafa63/00000000000000000001709a/27/l?subset_id=1&fvd=n4&v=3") format("woff2"), url("https://use.typekit.net/af/cafa63/00000000000000000001709a/27/d?subset_id=1&fvd=n4&v=3") format("woff"), url("https://use.typekit.net/af/cafa63/00000000000000000001709a/27/a?subset_id=1&fvd=n4&v=3") format("opentype");
+      font-display: auto;
+      font-style: normal;
+      font-weight: 400;
+      font-stretch: normal;
+    }
+
+    @font-face {
+      font-family: "FontAwesome";
+      font-display: block;
+      src: url(/.maintenance/files/font/fa-solid-900-2023.woff2) format("woff2"),url(/.maintenance/files/font/fa-solid-900-2023.ttf) format("truetype");
+    }
+
+    @font-face {
+      font-family: "FontAwesome";
+      font-display: block;
+      src: url(/.maintenance/files/font/fa-brands-400-2023.woff2) format("woff2"),url(/.maintenance/files/font/fa-brands-400-2023.ttf) format("truetype");
+    }
+
+    @font-face {
+      font-family: "FontAwesome";
+      font-display: block;
+      src: url(/.maintenance/files/font/fa-regular-400-2023.woff2) format("woff2"),url(/.maintenance/files/font/fa-regular-400-2023.ttf) format("truetype");
+      unicode-range: U+F003,U+F006,U+F014,U+F016-F017,U+F01A-F01B,U+F01D,U+F022,U+F03E,U+F044,U+F046,U+F05C-F05D,U+F06E,U+F070,U+F087-F088,U+F08A,U+F094,U+F096-F097,U+F09D,U+F0A0,U+F0A2,U+F0A4-F0A7,U+F0C5,U+F0C7,U+F0E5-F0E6,U+F0EB,U+F0F6-F0F8,U+F10C,U+F114-F115,U+F118-F11A,U+F11C-F11D,U+F133,U+F147,U+F14E,U+F150-F152,U+F185-F186,U+F18E,U+F190-F192,U+F196,U+F1C1-F1C9,U+F1D9,U+F1DB,U+F1E3,U+F1EA,U+F1F7,U+F1F9,U+F20A,U+F247-F248,U+F24A,U+F24D,U+F255-F25B,U+F25D,U+F271-F274,U+F278,U+F27B,U+F28C,U+F28E,U+F29C,U+F2B5,U+F2B7,U+F2BA,U+F2BC,U+F2BE,U+F2C0-F2C1,U+F2C3,U+F2D0,U+F2D2,U+F2D4,U+F2DC;
+    }
+
+    @font-face {
+      font-family: "FontAwesome";
+      font-display: block;
+      src: url(/.maintenance/files/font/fa-v4compatibility-2023.woff2) format("woff2"),url(/.maintenance/files/font/fa-v4compatibility-2023.ttf) format("truetype");
+      unicode-range: U+F041,U+F047,U+F065-F066,U+F07D-F07E,U+F080,U+F08B,U+F08E,U+F090,U+F09A,U+F0AC,U+F0AE,U+F0B2,U+F0D0,U+F0D6,U+F0E4,U+F0EC,U+F10A-F10B,U+F123,U+F13E,U+F148-F149,U+F14C,U+F156,U+F15E,U+F160-F161,U+F163,U+F175-F178,U+F195,U+F1F8,U+F219,U+F250,U+F252,U+F27A;
+    }
+
+    @font-face {
+      font-family: "Futura PT Medium";
+      src: url("https://use.typekit.net/af/2cd6bf/00000000000000000001008f/27/l?subset_id=2&fvd=n5&v=3") format("woff2"),url("https://use.typekit.net/af/2cd6bf/00000000000000000001008f/27/d?subset_id=2&fvd=n5&v=3") format("woff"),url("https://use.typekit.net/af/2cd6bf/00000000000000000001008f/27/a?subset_id=2&fvd=n5&v=3") format("opentype");
+      font-display: auto;
+      font-style: normal;
+      font-weight: 500;
+      font-stretch: normal;
+    }
+
+  </style>
+</head>
+
+<body class="maintenance-page in-maintenance no-sidebars">
+
+<div class="page-wrapper clearfix" id="page-wrapper">
+  <div class="page-content">
+    <div class="panel-pane pane-panels-mini pane-header">
+      <div class="pane-content">
+        <div id="header">
+          <div class="header-wrapper">
+            <div class="header-top">
+              <div class="header-logo">
+                <a href="/" rel="home" id="logo" title="Home" class="logo_big">
+                  <img src="/.maintenance/files/fia_logo.png" alt="Home">
+                </a>
+              </div>
+              <div class="header-top-right">
+                <div class="right-content">
+                  <div class="service-links">
+                    <ul class="menu"><li class="first leaf"><a href="https://www.facebook.com/fia" title="Facebook" class="service-links-facebook" target="_blank">Facebook</a></li>
+                      <li class="leaf"><a href="https://twitter.com/fia" title="Twitter" class="service-links-twitter" target="_blank">Twitter</a></li>
+                      <li class="leaf"><a href="https://www.instagram.com/fia.official/" title="Instagram" class="service-links-instagram" target="_blank">Instagram</a></li>
+                      <li class="leaf"><a href="https://www.youtube.com/FIAOfficialVideo" title="YouTube" class="service-links-youtube" target="_blank">YouTube</a></li>
+                      <li class="last leaf"><a href="https://www.tiktok.com/@fia" title="TikTok" class="service-links-tiktok" target="_blank">TikTok</a></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="margin: 5rem 0 5rem 0; font-size: 24px; text-align: center">
+      <div>Temporarily to follow the latest FIA news, go to our Facebook page</div>
+      <div>Temporairement pour suivre les dernières news de la FIA, rendez-vous sur notre page Facebook</div>
+      <div>En este momento para seguir las últimas noticias de la FIA, vaya a nuestra página de Facebook</div>
+      <div><a href='https://www.facebook.com/fia'>www.facebook.com/fia</a></div>
+    </div>
+  </div>
+
+  <div id="page-footer" style="position: fixed; bottom: 0; width: 100%;">
+    <div class="footer-inner">
+      <div class="copy">© 2025 FIA</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
+
