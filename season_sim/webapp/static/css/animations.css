@@ -1,0 +1,467 @@
+/* ============================================
+   F1 Race Replay - Animation Library
+   ============================================ */
+
+/* === Keyframe Definitions === */
+
+/* Fade animations */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes fadeOut {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Slide animations for position changes */
+@keyframes slideUp {
+    from {
+        transform: translateY(100%);
+    }
+
+    to {
+        transform: translateY(0);
+    }
+}
+
+@keyframes slideDown {
+    from {
+        transform: translateY(-100%);
+    }
+
+    to {
+        transform: translateY(0);
+    }
+}
+
+@keyframes slideInLeft {
+    from {
+        opacity: 0;
+        transform: translateX(-20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes slideInRight {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Position gain - flash green */
+@keyframes positionGain {
+    0% {
+        background-color: rgba(0, 200, 83, 0.5);
+        transform: translateY(-4px);
+    }
+
+    100% {
+        background-color: transparent;
+        transform: translateY(0);
+    }
+}
+
+/* Position loss - flash red */
+@keyframes positionLoss {
+    0% {
+        background-color: rgba(225, 6, 0, 0.5);
+        transform: translateY(4px);
+    }
+
+    100% {
+        background-color: transparent;
+        transform: translateY(0);
+    }
+}
+
+/* Fastest lap - purple flash */
+@keyframes fastestLap {
+
+    0%,
+    100% {
+        background-color: transparent;
+    }
+
+    50% {
+        background-color: rgba(153, 69, 255, 0.4);
+    }
+}
+
+/* Pulse effects */
+@keyframes pulse {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.6;
+    }
+}
+
+@keyframes pulseGlow {
+
+    0%,
+    100% {
+        box-shadow: 0 0 8px currentColor;
+    }
+
+    50% {
+        box-shadow: 0 0 20px currentColor, 0 0 30px currentColor;
+    }
+}
+
+@keyframes pulseBorder {
+
+    0%,
+    100% {
+        border-color: var(--accent-cyan);
+    }
+
+    50% {
+        border-color: transparent;
+    }
+}
+
+/* Safety car flashing */
+@keyframes scFlash {
+
+    0%,
+    100% {
+        opacity: 1;
+        background-color: var(--state-sc);
+    }
+
+    50% {
+        opacity: 0.7;
+        background-color: #cc9f00;
+    }
+}
+
+@keyframes vscFlash {
+
+    0%,
+    100% {
+        opacity: 1;
+        background-color: var(--state-vsc);
+    }
+
+    50% {
+        opacity: 0.7;
+        background-color: #7030d0;
+    }
+}
+
+/* DRS active glow */
+@keyframes drsGlow {
+
+    0%,
+    100% {
+        box-shadow: 0 0 6px var(--accent-cyan), 0 0 12px var(--accent-cyan);
+    }
+
+    50% {
+        box-shadow: 0 0 12px var(--accent-cyan), 0 0 24px var(--accent-cyan), 0 0 36px var(--accent-cyan);
+    }
+}
+
+/* Battle indicator */
+@keyframes battlePulse {
+
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    50% {
+        transform: scale(1.15);
+        opacity: 0.8;
+    }
+}
+
+/* Countdown / timer */
+@keyframes countUp {
+    from {
+        opacity: 0;
+        transform: scale(0.8);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Shimmer loading effect */
+@keyframes shimmer {
+    0% {
+        background-position: -200% 0;
+    }
+
+    100% {
+        background-position: 200% 0;
+    }
+}
+
+/* Spin for loading */
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Scale in */
+@keyframes scaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Bounce in */
+@keyframes bounceIn {
+    0% {
+        opacity: 0;
+        transform: scale(0.3);
+    }
+
+    50% {
+        transform: scale(1.05);
+    }
+
+    70% {
+        transform: scale(0.95);
+    }
+
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Pit stop indicator */
+@keyframes pitPulse {
+
+    0%,
+    100% {
+        background-color: var(--state-sc);
+        color: #000;
+    }
+
+    50% {
+        background-color: #b39800;
+        color: #000;
+    }
+}
+
+/* === Animation Utility Classes === */
+
+.animate-fade-in {
+    animation: fadeIn var(--transition-base) forwards;
+}
+
+.animate-fade-out {
+    animation: fadeOut var(--transition-base) forwards;
+}
+
+.animate-fade-in-up {
+    animation: fadeInUp var(--transition-base) forwards;
+}
+
+.animate-fade-in-down {
+    animation: fadeInDown var(--transition-base) forwards;
+}
+
+.animate-slide-up {
+    animation: slideUp var(--transition-fast) forwards;
+}
+
+.animate-slide-down {
+    animation: slideDown var(--transition-fast) forwards;
+}
+
+.animate-slide-in-left {
+    animation: slideInLeft var(--transition-base) forwards;
+}
+
+.animate-slide-in-right {
+    animation: slideInRight var(--transition-base) forwards;
+}
+
+.animate-position-gain {
+    animation: positionGain 600ms ease forwards;
+}
+
+.animate-position-loss {
+    animation: positionLoss 600ms ease forwards;
+}
+
+.animate-fastest-lap {
+    animation: fastestLap 1s ease infinite;
+}
+
+.animate-pulse {
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+    animation: pulseGlow 1.5s ease-in-out infinite;
+}
+
+.animate-sc-flash {
+    animation: scFlash 0.8s ease-in-out infinite;
+}
+
+.animate-vsc-flash {
+    animation: vscFlash 0.8s ease-in-out infinite;
+}
+
+.animate-drs-active {
+    animation: drsGlow 1s ease-in-out infinite;
+}
+
+.animate-battle {
+    animation: battlePulse 0.8s ease-in-out infinite;
+}
+
+.animate-scale-in {
+    animation: scaleIn var(--transition-base) forwards;
+}
+
+.animate-bounce-in {
+    animation: bounceIn var(--transition-slow) forwards;
+}
+
+.animate-spin {
+    animation: spin 1s linear infinite;
+}
+
+.animate-shimmer {
+    background: linear-gradient(90deg,
+            var(--bg-secondary) 0%,
+            var(--bg-elevated) 50%,
+            var(--bg-secondary) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+}
+
+.animate-pit {
+    animation: pitPulse 0.6s ease-in-out infinite;
+}
+
+/* === Transition Utilities === */
+
+.transition-all {
+    transition: all var(--transition-base);
+}
+
+.transition-colors {
+    transition: color var(--transition-base), background-color var(--transition-base), border-color var(--transition-base);
+}
+
+.transition-transform {
+    transition: transform var(--transition-base);
+}
+
+.transition-opacity {
+    transition: opacity var(--transition-base);
+}
+
+.transition-fast {
+    transition-duration: var(--transition-fast) !important;
+}
+
+.transition-slow {
+    transition-duration: var(--transition-slow) !important;
+}
+
+/* === Hover Effects === */
+
+.hover-lift {
+    transition: transform var(--transition-fast);
+}
+
+.hover-lift:hover {
+    transform: translateY(-2px);
+}
+
+.hover-glow {
+    transition: box-shadow var(--transition-base);
+}
+
+.hover-glow:hover {
+    box-shadow: 0 0 20px rgba(225, 6, 0, 0.3);
+}
+
+.hover-scale {
+    transition: transform var(--transition-fast);
+}
+
+.hover-scale:hover {
+    transform: scale(1.02);
+}
+
+.hover-brighten {
+    transition: filter var(--transition-fast);
+}
+
+.hover-brighten:hover {
+    filter: brightness(1.1);
+}

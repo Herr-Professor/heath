@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Optional
 
 import numpy as np
 import pandas as pd
@@ -49,7 +49,37 @@ def build_reference_path(points: np.ndarray, n_bins: int = 720) -> Tuple[np.ndar
     return ref, s
 
 
-def save_reference(out_dir: Path, event: str, session: str, ref: np.ndarray, s: np.ndarray) -> None:
+
+
+def infer_start_s(progress_root: Path, event: str, session: str = "Race") -> Optional[float]:
+    dataset = ds.dataset(str(progress_root), format="parquet", partitioning="hive")
+    filt = (ds.field("event") == event) & (ds.field("session") == session)
+    table = dataset.to_table(columns=["driver", "lap", "time", "s"], filter=filt)
+    df = table.to_pandas().dropna(subset=["driver", "lap", "time", "s"])
+    if df.empty:
+        return None
+    df["lap"] = pd.to_numeric(df["lap"], errors="coerce")
+    df["time"] = pd.to_numeric(df["time"], errors="coerce")
+    df["s"] = pd.to_numeric(df["s"], errors="coerce")
+    df = df.dropna(subset=["lap", "time", "s"])
+    if df.empty:
+        return None
+
+    candidates = []
+    for _, grp in df.groupby("driver"):
+        g = grp[grp["lap"] >= 2].sort_values("time")
+        if g.empty:
+            g = grp[grp["lap"] >= 1].sort_values("time")
+        if g.empty:
+            continue
+        candidates.append(float(g.iloc[0]["s"]))
+
+    if not candidates:
+        return None
+    return float(np.median(candidates))
+
+
+def save_reference(out_dir: Path, event: str, session: str, ref: np.ndarray, s: np.ndarray, start_s: Optional[float]) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     data = {
         "event": event,
@@ -57,6 +87,7 @@ def save_reference(out_dir: Path, event: str, session: str, ref: np.ndarray, s: 
         "ref_points": ref.tolist(),
         "s": s.tolist(),
         "total_length": float(s[-1]) if len(s) > 0 else 0.0,
+        "start_s": None if start_s is None else float(start_s),
     }
     out_path = out_dir / f"{event}__{session}.json"
     with out_path.open("w") as f:
@@ -87,7 +118,8 @@ def main() -> None:
             if len(points) < 1000:
                 raise ValueError("Not enough telemetry points")
             ref, s = build_reference_path(points)
-            save_reference(out_dir, event, session, ref, s)
+            start_s = infer_start_s(Path("season_sim/data/cache/progress"), event, session)
+            save_reference(out_dir, event, session, ref, s, start_s)
             report["created"].append(f"{event}::{session}")
         except Exception as e:
             report["errors"].append({

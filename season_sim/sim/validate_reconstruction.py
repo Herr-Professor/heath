@@ -42,11 +42,11 @@ def compute_finish_order_from_laptimes(laptimes: pd.DataFrame) -> pd.DataFrame:
 
 
 def compute_finish_order_from_reconstruction(order: pd.DataFrame) -> pd.DataFrame:
-    # Take the latest time_bin for each driver, then rank by s
+    # Take the latest time_bin for each driver, then rank by lap then s
     last = order.sort_values("time_bin").groupby("driver").tail(1)
-    last = last.sort_values(["s"], ascending=False)
+    last = last.sort_values(["lap", "s"], ascending=[False, False])
     last["position"] = range(1, len(last) + 1)
-    return last[["driver", "position", "s", "time_bin"]]
+    return last[["driver", "position", "s", "time_bin", "lap"]]
 
 
 def compare_orders(lap_order: pd.DataFrame, rec_order: pd.DataFrame) -> Dict:

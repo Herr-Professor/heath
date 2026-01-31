@@ -1,0 +1,198 @@
+/* ============================================
+   F1 Race Replay - Design System Variables
+   ============================================ */
+
+:root {
+    /* === Core Colors === */
+    --bg-primary: #0a0c10;
+    --bg-secondary: #0f1318;
+    --bg-tertiary: #151a22;
+    --bg-elevated: #1a2028;
+
+    /* Glass morphism */
+    --glass-bg: rgba(15, 19, 24, 0.85);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-blur: 12px;
+
+    /* Text */
+    --text-primary: #ffffff;
+    --text-secondary: #a1a7b3;
+    --text-muted: #6b7280;
+    --text-accent: #e10600;
+
+    /* Accent & Status */
+    --accent-red: #e10600;
+    --accent-cyan: #00d4ff;
+    --accent-green: #00c853;
+    --accent-yellow: #ffd100;
+    --accent-purple: #9945ff;
+
+    /* Race State Colors */
+    --state-green: #00c853;
+    --state-sc: #ffd100;
+    --state-vsc: #9945ff;
+    --state-red: #e10600;
+
+    /* Borders */
+    --border-subtle: rgba(255, 255, 255, 0.06);
+    --border-default: rgba(255, 255, 255, 0.1);
+    --border-accent: rgba(225, 6, 0, 0.5);
+
+    /* Shadows */
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+    --shadow-glow-red: 0 0 20px rgba(225, 6, 0, 0.4);
+    --shadow-glow-cyan: 0 0 20px rgba(0, 212, 255, 0.4);
+
+    /* === F1 Team Colors (2025) === */
+    --team-redbull: #3671c6;
+    --team-redbull-secondary: #1e3d5c;
+    --team-ferrari: #e8002d;
+    --team-ferrari-secondary: #8b0019;
+    --team-mercedes: #27f4d2;
+    --team-mercedes-secondary: #0a8a6e;
+    --team-mclaren: #ff8000;
+    --team-mclaren-secondary: #994d00;
+    --team-astonmartin: #229971;
+    --team-astonmartin-secondary: #0f4a37;
+    --team-alpine: #ff87bc;
+    --team-alpine-secondary: #a84d77;
+    --team-williams: #64c4ff;
+    --team-williams-secondary: #1e5f85;
+    --team-haas: #b6babd;
+    --team-haas-secondary: #6b6d6f;
+    --team-rb: #6692ff;
+    --team-rb-secondary: #2d4a8f;
+    --team-sauber: #52e252;
+    --team-sauber-secondary: #276627;
+    --team-ai: #ff00ff;
+    --team-ai-secondary: #8b008b;
+
+    /* === Tire Compound Colors === */
+    --tire-soft: #ff3333;
+    --tire-medium: #ffd700;
+    --tire-hard: #f0f0f0;
+    --tire-inter: #43b02a;
+    --tire-wet: #0067ad;
+
+    /* === Typography === */
+    --font-display: 'Teko', 'Rajdhani', system-ui, sans-serif;
+    --font-body: 'Rajdhani', 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
+
+    --text-xs: 0.6875rem;
+    /* 11px */
+    --text-sm: 0.75rem;
+    /* 12px */
+    --text-base: 0.875rem;
+    /* 14px */
+    --text-lg: 1rem;
+    /* 16px */
+    --text-xl: 1.25rem;
+    /* 20px */
+    --text-2xl: 1.5rem;
+    /* 24px */
+    --text-3xl: 2rem;
+    /* 32px */
+    --text-4xl: 2.5rem;
+    /* 40px */
+
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+
+    /* === Spacing === */
+    --space-1: 0.25rem;
+    /* 4px */
+    --space-2: 0.5rem;
+    /* 8px */
+    --space-3: 0.75rem;
+    /* 12px */
+    --space-4: 1rem;
+    /* 16px */
+    --space-5: 1.25rem;
+    /* 20px */
+    --space-6: 1.5rem;
+    /* 24px */
+    --space-8: 2rem;
+    /* 32px */
+
+    /* === Border Radius === */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-full: 9999px;
+
+    /* === Transitions === */
+    --transition-fast: 150ms ease;
+    --transition-base: 250ms ease;
+    --transition-slow: 400ms ease;
+    --transition-spring: 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    /* === Z-Index Scale === */
+    --z-base: 0;
+    --z-elevated: 10;
+    --z-overlay: 100;
+    --z-modal: 200;
+    --z-toast: 300;
+    --z-max: 999;
+}
+
+/* === Team Color Utilities === */
+[data-team="redbull"] {
+    --team-color: var(--team-redbull);
+    --team-color-dark: var(--team-redbull-secondary);
+}
+
+[data-team="ferrari"] {
+    --team-color: var(--team-ferrari);
+    --team-color-dark: var(--team-ferrari-secondary);
+}
+
+[data-team="mercedes"] {
+    --team-color: var(--team-mercedes);
+    --team-color-dark: var(--team-mercedes-secondary);
+}
+
+[data-team="mclaren"] {
+    --team-color: var(--team-mclaren);
+    --team-color-dark: var(--team-mclaren-secondary);
+}
+
+[data-team="astonmartin"] {
+    --team-color: var(--team-astonmartin);
+    --team-color-dark: var(--team-astonmartin-secondary);
+}
+
+[data-team="alpine"] {
+    --team-color: var(--team-alpine);
+    --team-color-dark: var(--team-alpine-secondary);
+}
+
+[data-team="williams"] {
+    --team-color: var(--team-williams);
+    --team-color-dark: var(--team-williams-secondary);
+}
+
+[data-team="haas"] {
+    --team-color: var(--team-haas);
+    --team-color-dark: var(--team-haas-secondary);
+}
+
+[data-team="rb"] {
+    --team-color: var(--team-rb);
+    --team-color-dark: var(--team-rb-secondary);
+}
+
+[data-team="sauber"] {
+    --team-color: var(--team-sauber);
+    --team-color-dark: var(--team-sauber-secondary);
+}
+
+[data-team="ai"] {
+    --team-color: var(--team-ai);
+    --team-color-dark: var(--team-ai-secondary);
+}
