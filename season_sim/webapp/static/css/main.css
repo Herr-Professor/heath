@@ -1,8 +1,10 @@
 /* ============================================
    F1 Race Replay - Main Layout
+   Premium F1 TV Broadcast Style
    ============================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Teko:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+/* F1 uses Titillium Web as primary font */
+@import url('https://fonts.googleapis.com/css2?family=Titillium+Web:wght@300;400;600;700;900&family=Rajdhani:wght@400;500;600;700&family=Teko:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 @import 'variables.css';
 @import 'animations.css';

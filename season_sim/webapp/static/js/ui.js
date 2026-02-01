@@ -57,7 +57,23 @@ function computeSpeed(curr, prev) {
 
 function renderDriverCards(frame) {
   if (!driverCards || !frame || !frame.drivers) return;
-  const sorted = [...frame.drivers].sort((a, b) => a.position - b.position);
+  
+  // Recalculate positions from track distance (same logic as leaderboard)
+  const trackLen = frame.track_length || frame.track_length_m || 5000;
+  const driversWithDist = frame.drivers.map(d => ({
+    ...d,
+    totalDistance: d.total_distance != null
+      ? d.total_distance
+      : ((d.lap || 1) - 1) * trackLen + (d.s || 0)
+  }));
+  
+  const byDist = [...driversWithDist].sort((a, b) => b.totalDistance - a.totalDistance);
+  const posMap = new Map();
+  byDist.forEach((d, idx) => posMap.set(d.driver, idx + 1));
+  
+  const corrected = driversWithDist.map(d => ({ ...d, position: posMap.get(d.driver) }));
+  const sorted = corrected.sort((a, b) => a.position - b.position);
+  
   const top = sorted.slice(0, 3);
   driverCards.innerHTML = '';
   top.forEach(d => {
@@ -152,8 +168,19 @@ function renderFrame(frame) {
   }
 
   if (frame && frame.drivers) {
+    const trackLen = frame.track_length || frame.track_length_m || 5000;
+    const byDist = [...frame.drivers].map(d => ({
+      ...d,
+      totalDist: d.total_distance != null
+        ? d.total_distance
+        : ((d.lap || 1) - 1) * trackLen + (d.s || 0)
+    })).sort((a, b) => b.totalDist - a.totalDist);
+    const posMap = new Map();
+    byDist.forEach((d, idx) => posMap.set(d.driver, idx + 1));
+    
     const curr = {};
-    frame.drivers.forEach(d => curr[d.driver] = d.position);
+    byDist.forEach(d => curr[d.driver] = posMap.get(d.driver));
+    
     for (const drv in curr) {
       const prev = lastPositions[drv];
       if (prev && curr[drv] < prev) {

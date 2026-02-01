@@ -15,28 +15,68 @@ if str(ROOT) not in sys.path:
 from season_sim.webapp.colors import team_color
 
 
-def load_track(event: str) -> Dict:
-    path = Path("season_sim/data/cache/track_reference") / f"{event}__Race.json"
-    with path.open() as f:
-        return json.load(f)
+def _track_candidates(event: str) -> List[Tuple[Path, Dict, float]]:
+    base = Path("season_sim/data/cache/track_reference")
+    names = []
+    for name in (event, event.replace("_", " "), event.replace(" ", "_")):
+        if name not in names:
+            names.append(name)
+    candidates: List[Tuple[Path, Dict, float]] = []
+    for name in names:
+        path = base / f"{name}__Race.json"
+        if not path.exists():
+            continue
+        with path.open() as f:
+            data = json.load(f)
+        s_arr = data.get("s") or []
+        total_len = float(data.get("total_length") or (s_arr[-1] if s_arr else 0.0))
+        candidates.append((path, data, total_len))
+    return candidates
+
+
+def load_track(event: str, recon: pd.DataFrame) -> Tuple[Dict, Path]:
+    """Pick the track reference that best matches reconstruction scale."""
+    candidates = _track_candidates(event)
+    if not candidates:
+        raise FileNotFoundError(f"No track reference found for {event}")
+
+    recon_s = pd.to_numeric(recon.get("s"), errors="coerce") if "s" in recon else None
+    recon_s_max = float(recon_s.max()) if recon_s is not None and not recon_s.empty else None
+
+    if recon_s_max:
+        candidates.sort(key=lambda item: abs(item[2] - recon_s_max))
+
+    path, track, _ = candidates[0]
+    return track, path
 
 
 def load_reconstruction(event: str) -> pd.DataFrame:
-    path = Path("season_sim/data/cache/reconstruction") / f"{event}__Race_order.parquet"
+    # Reconstruction files use spaces: Australian Grand Prix__Race_order.parquet
+    base = Path("season_sim/data/cache/reconstruction")
+    # Try spaces first
+    path = base / f"{event.replace('_', ' ')}__Race_order.parquet"
+    if not path.exists():
+        # Fallback to underscores
+        path = base / f"{event.replace(' ', '_')}__Race_order.parquet"
+        
     return pd.read_parquet(path)
 
 
 def load_laptimes(event: str) -> pd.DataFrame:
     path = Path("season_sim/data/parquet/laptimes")
     dataset = ds.dataset(str(path), format="parquet", partitioning="hive")
-    filt = (ds.field("event") == event) & (ds.field("session") == "Race")
+    event_space = event.replace("_", " ")
+    filt = ((ds.field("event") == event) | (ds.field("event") == event_space)) & (ds.field("session") == "Race")
     table = dataset.to_table(filter=filt)
     return table.to_pandas()
 
 
 def load_drivers(event: str) -> List[Dict]:
     # Try to load drivers.json from event Race
-    drivers_path = Path("season_sim/data/source/tracinginsights-2025") / event / "Race" / "drivers.json"
+    base = Path("season_sim/data/source/tracinginsights-2025")
+    drivers_path = base / event / "Race" / "drivers.json"
+    if not drivers_path.exists():
+        drivers_path = base / event.replace("_", " ") / "Race" / "drivers.json"
     if drivers_path.exists():
         with drivers_path.open() as f:
             data = json.load(f)
@@ -45,10 +85,80 @@ def load_drivers(event: str) -> List[Dict]:
 
 
 def s_to_xy(s_val: float, s_arr: List[float], ref_points: List[List[float]]) -> Tuple[float, float]:
-    # nearest neighbor on s
+    """Linear interpolation between track reference points for smooth car movement"""
+    s_arr = np.asarray(s_arr)
+    ref_points = np.asarray(ref_points)
+    
+    # Handle wrap-around for circular track
+    track_len = s_arr[-1] if len(s_arr) > 0 else 5000
+    s_val = s_val % track_len
+    
+    # Find the two surrounding points for interpolation
     idx = np.searchsorted(s_arr, s_val)
-    idx = max(0, min(idx, len(ref_points) - 1))
-    return ref_points[idx][0], ref_points[idx][1]
+    
+    # Handle edge cases
+    if idx == 0:
+        return float(ref_points[0][0]), float(ref_points[0][1])
+    if idx >= len(ref_points):
+        return float(ref_points[-1][0]), float(ref_points[-1][1])
+    
+    # Get the two surrounding points
+    s0, s1 = s_arr[idx - 1], s_arr[idx]
+    p0, p1 = ref_points[idx - 1], ref_points[idx]
+    
+    # Linear interpolation factor
+    if s1 - s0 > 0:
+        t = (s_val - s0) / (s1 - s0)
+    else:
+        t = 0
+    
+    # Interpolate X and Y
+    x = p0[0] + t * (p1[0] - p0[0])
+    y = p0[1] + t * (p1[1] - p0[1])
+    
+    return float(x), float(y)
+
+
+def infer_series_direction(times: np.ndarray, s_vals: np.ndarray, laps: np.ndarray) -> int:
+    """Infer whether s increases (+1) or decreases (-1) with time for a driver."""
+    if len(times) < 5:
+        return 1
+    for lap in np.unique(laps):
+        mask = laps == lap
+        if mask.sum() < 5:
+            continue
+        t = times[mask]
+        s = s_vals[mask]
+        if len(t) < 5:
+            continue
+        slope = np.polyfit(t, s, 1)[0]
+        if np.isfinite(slope) and abs(slope) > 1e-6:
+            return 1 if slope > 0 else -1
+    return 1
+
+
+def infer_event_direction(recon: pd.DataFrame) -> int:
+    """Infer global track direction from reconstruction data."""
+    directions = []
+    for _, grp in recon.groupby("driver"):
+        grp = grp.sort_values("time_bin")
+        t = pd.to_numeric(grp.get("time_bin"), errors="coerce").to_numpy()
+        s = pd.to_numeric(grp.get("s"), errors="coerce").to_numpy()
+        laps = pd.to_numeric(grp.get("lap"), errors="coerce").to_numpy()
+        if len(t) < 5:
+            continue
+        dir_sign = infer_series_direction(t, s, laps)
+        directions.append(dir_sign)
+    if not directions:
+        return 1
+    return -1 if sum(directions) < 0 else 1
+
+
+def progress_to_s(progress_val: float, track_len: float, direction: int) -> float:
+    s_val = progress_val % track_len if track_len > 0 else 0.0
+    if direction < 0:
+        s_val = (track_len - s_val) % track_len
+    return s_val
 
 
 def build_driver_maps(laptimes: pd.DataFrame) -> Tuple[Dict[Tuple[str, int], str], Dict[Tuple[str, int], int], Dict[str, float], Dict[Tuple[str, int], bool]]:
@@ -97,16 +207,18 @@ def build_driver_maps(laptimes: pd.DataFrame) -> Tuple[Dict[Tuple[str, int], str
 
 
 def generate_frames(event: str, fps: int, out_dir: Path) -> None:
-    track = load_track(event)
     recon = load_reconstruction(event)
+    track, track_path = load_track(event, recon)
     laptimes = load_laptimes(event)
     drivers_meta = load_drivers(event)
 
     s_arr = track["s"]
     ref_points = track["ref_points"]
-    track_len = track.get("total_length", 0.0)
+    track_len = float(track.get("total_length", 0.0))
 
     compound_map, stint_map, mean_lap, pit_lap_map = build_driver_maps(laptimes)
+
+    direction = infer_event_direction(recon)
 
     # build metadata
     driver_team = {d["driver"]: d.get("team") for d in drivers_meta}
@@ -130,13 +242,37 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
     # 1. Existing Drivers
     for d in drivers:
         df = recon[recon["driver"] == d].sort_values("time_bin")
+        df = df.dropna(subset=["time_bin", "s", "lap"])
+        df = df.drop_duplicates(subset=["time_bin"], keep="last")
+        if df.empty:
+            continue
+        t = pd.to_numeric(df["time_bin"], errors="coerce").to_numpy()
+        s = pd.to_numeric(df["s"], errors="coerce").to_numpy()
+        lap = pd.to_numeric(df["lap"], errors="coerce").to_numpy()
+        state = df["race_state"].to_numpy()
+
+        # Normalize s into track range
+        s = np.mod(s, track_len) if track_len else s
+
+        # Align series direction to event direction
+        series_dir = infer_series_direction(t, s, lap)
+        if series_dir != direction and track_len:
+            s = (track_len - s) % track_len
+
+        # Compute monotonic progress distance
+        if direction > 0:
+            progress = (lap - 1) * track_len + s
+        else:
+            progress = (lap - 1) * track_len + (track_len - s)
+
+        # Enforce monotonicity to avoid visual teleporting from noisy telemetry
+        progress = np.maximum.accumulate(progress)
+
         series[d] = {
-            "t": df["time_bin"].to_numpy(),
-            "s": df["s"].to_numpy(),
-            "pos": df["position"].to_numpy(),
-            "lap": df["lap"].to_numpy(),
-            "gap": df["gap_to_leader_m"].to_numpy(),
-            "state": df["race_state"].to_numpy(),
+            "t": t,
+            "progress": progress,
+            "lap": lap,
+            "state": state,
         }
 
     # 2. AI Driver Injection
@@ -152,13 +288,27 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
         # Placeholder gap (will be recomputed by distance later when AI is present)
         ai_gap_m = np.zeros_like(ai_data["t"], dtype=float)
         ai_pos = np.full_like(ai_data["t"], 21)
+        
+        ai_t = np.asarray(ai_data["t"], dtype=float)
+        ai_s = np.asarray(ai_data["s"], dtype=float)
+        ai_lap = np.asarray(ai_data["lap"], dtype=float)
+
+        ai_s = np.mod(ai_s, track_len) if track_len else ai_s
+        ai_dir = infer_series_direction(ai_t, ai_s, ai_lap)
+        if ai_dir != direction and track_len:
+            ai_s = (track_len - ai_s) % track_len
+
+        if direction > 0:
+            ai_progress = (ai_lap - 1) * track_len + ai_s
+        else:
+            ai_progress = (ai_lap - 1) * track_len + (track_len - ai_s)
+
+        ai_progress = np.maximum.accumulate(ai_progress)
 
         series["FER_AI"] = {
-            "t": ai_data["t"],
-            "s": ai_data["s"],
-            "pos": ai_pos,
-            "lap": ai_data["lap"],
-            "gap": ai_gap_m,
+            "t": ai_t,
+            "progress": ai_progress,
+            "lap": ai_lap,
             "state": ai_data["state"],
         }
 
@@ -198,6 +348,8 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
             "fps": fps,
             "total_laps": max_lap,
             "track_length_m": track_len,
+            "track_ref": track_path.name,
+            "track_direction": direction,
             "drivers": driver_meta,
         }, f, indent=2)
 
@@ -206,17 +358,20 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
             drivers_list = []
             race_state = "GREEN"
             for d in drivers:
-                sdata = series[d]
+                sdata = series.get(d)
+                if not sdata:
+                    continue
                 times = sdata["t"]
                 if len(times) == 0:
                     continue
-                # interpolate s and gap
-                s_val = float(np.interp(t, times, sdata["s"]))
-                gap_val = float(np.interp(t, times, sdata["gap"]))
+
+                # Interpolate progress distance (monotonic)
+                total_dist_val = float(np.interp(t, times, sdata["progress"]))
+                s_val = progress_to_s(total_dist_val, track_len, direction)
+
                 # nearest index for discrete fields
                 idx = np.searchsorted(times, t, side="right") - 1
                 idx = max(0, min(idx, len(times) - 1))
-                pos = int(sdata["pos"][idx])
                 lap = int(sdata["lap"][idx])
                 state = str(sdata["state"][idx])
                 if state != "GREEN":
@@ -228,37 +383,35 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
                 x, y = s_to_xy(s_val, s_arr, ref_points)
                 drivers_list.append({
                     "driver": d,
-                    "position": pos,
+                    "position": 0,
                     "s": s_val,
                     "x": x,
                     "y": y,
                     "lap": lap,
                     "compound": comp,
                     "stint": stint,
-                    "gap_to_leader": gap_val,
+                    "gap_to_leader": 0.0,
+                    "gap_ahead": None,
+                    "total_distance": total_dist_val,
                     "in_pit": bool(pit_lap_map.get((d, lap), False)),
                 })
 
-            # compute gap to car ahead by position
-            # SORT BY DISTANCE (s) to allow AI to take correct rank
-            drivers_list.sort(key=lambda x: x["s"], reverse=True)
-            recompute_gap_by_distance = any(d["driver"] == "FER_AI" for d in drivers_list)
-            
+            # Compute ordering and gaps by total distance
+            drivers_list.sort(key=lambda x: x["total_distance"], reverse=True)
+            leader_dist = drivers_list[0]["total_distance"] if drivers_list else 0.0
+
             for i, d in enumerate(drivers_list):
-                # Update position based on actual distance rank
-                leader_s = drivers_list[0]["s"] if drivers_list else None
-                if recompute_gap_by_distance and leader_s is not None:
-                    d["gap_to_leader"] = max(0.0, leader_s - d["s"])
                 d["position"] = i + 1
-                
+                d["gap_to_leader"] = max(0.0, leader_dist - d["total_distance"])
                 if i == 0:
                     d["gap_ahead"] = None
                 else:
-                    d["gap_ahead"] = max(0.0, d["gap_to_leader"] - drivers_list[i-1]["gap_to_leader"])
+                    d["gap_ahead"] = max(0.0, drivers_list[i - 1]["total_distance"] - d["total_distance"])
             frame = {
                 "t": float(t),
                 "lap": int(max(d["lap"] for d in drivers_list)) if drivers_list else 0,
                 "race_state": race_state,
+                "track_length": track_len,
                 "drivers": drivers_list,
             }
             f.write(json.dumps(frame) + "\n")

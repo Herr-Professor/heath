@@ -1,6 +1,6 @@
 /**
- * Controls - Playback controls and keyboard shortcuts
- * Handles: play/pause, speed, timeline, keyboard shortcuts
+ * Controls - Premium F1 Broadcast Playback & Timeline
+ * Handles: Playback state, timeline markers (SC/VSC/Pit), keyboard shortcuts
  */
 
 export class Controls {
@@ -19,10 +19,16 @@ export class Controls {
         this.isPlaying = false;
         this.currentSpeed = 1;
         this.currentViewMode = 'live';
+        this.timelineMarkers = []; // { type, time, label, duration }
 
         this._bindElements();
         this._bindEvents();
         this._bindKeyboard();
+    }
+
+    setTimelineMarkers(markers) {
+        this.timelineMarkers = markers;
+        this._renderTimelineMarkers();
     }
 
     _bindElements() {
@@ -30,10 +36,13 @@ export class Controls {
         this.skipBackBtn = document.getElementById('skip-back-btn');
         this.skipForwardBtn = document.getElementById('skip-forward-btn');
         this.speedSelector = document.getElementById('speed-selector');
+
+        this.timelineContainer = document.querySelector('.timeline');
         this.timelineScrubber = document.getElementById('timeline-scrubber');
         this.timelineFill = document.getElementById('timeline-fill');
         this.timelineCurrent = document.getElementById('timeline-current');
         this.timelineTotal = document.getElementById('timeline-total');
+
         this.viewModeButtons = document.querySelectorAll('.view-mode-btn');
         this.fullscreenBtn = document.getElementById('fullscreen-btn');
         this.trailsToggle = document.getElementById('trails-toggle');
@@ -69,8 +78,12 @@ export class Controls {
         if (this.timelineScrubber) {
             this.timelineScrubber.addEventListener('input', (e) => {
                 const value = parseInt(e.target.value, 10);
-                this.callbacks.onSeek(value);
+                this.callbacks.onSeek(value); // Live seek
                 this._updateTimelineFill();
+            });
+
+            this.timelineScrubber.addEventListener('change', (e) => {
+                this.callbacks.onSeek(parseInt(e.target.value, 10)); // Final seek
             });
         }
 
@@ -106,7 +119,6 @@ export class Controls {
 
     _bindKeyboard() {
         document.addEventListener('keydown', (e) => {
-            // Don't handle if typing in input
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
 
             switch (e.code) {
@@ -116,19 +128,11 @@ export class Controls {
                     break;
                 case 'ArrowLeft':
                     e.preventDefault();
-                    if (e.shiftKey) {
-                        this.callbacks.onSkip(-60); // Skip 1 lap (approx)
-                    } else {
-                        this.callbacks.onSkip(-10);
-                    }
+                    this.callbacks.onSkip(e.shiftKey ? -60 : -10);
                     break;
                 case 'ArrowRight':
                     e.preventDefault();
-                    if (e.shiftKey) {
-                        this.callbacks.onSkip(60);
-                    } else {
-                        this.callbacks.onSkip(10);
-                    }
+                    this.callbacks.onSkip(e.shiftKey ? 60 : 10);
                     break;
                 case 'BracketLeft':
                 case 'Minus':
@@ -155,15 +159,6 @@ export class Controls {
                     e.preventDefault();
                     this.callbacks.onViewModeChange('reset');
                     break;
-                // Number keys 1-9 to focus on driver by position
-                default:
-                    if (e.code.startsWith('Digit') && !e.shiftKey && !e.ctrlKey) {
-                        const num = parseInt(e.code.replace('Digit', ''), 10);
-                        if (num >= 1 && num <= 9) {
-                            e.preventDefault();
-                            this.callbacks.onViewModeChange('focus', num);
-                        }
-                    }
             }
         });
     }
@@ -190,7 +185,9 @@ export class Controls {
 
     _updatePlayButton() {
         if (this.playPauseBtn) {
-            this.playPauseBtn.textContent = this.isPlaying ? '⏸' : '▶';
+            this.playPauseBtn.innerHTML = this.isPlaying
+                ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>' // Pause icon
+                : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';         // Play icon
             this.playPauseBtn.classList.toggle('active', this.isPlaying);
         }
     }
@@ -199,7 +196,6 @@ export class Controls {
         this.currentSpeed = speed;
         this.callbacks.onSpeedChange(speed);
 
-        // Update UI
         if (this.speedSelector) {
             this.speedSelector.querySelectorAll('.speed-pill').forEach(pill => {
                 pill.classList.toggle('active', parseFloat(pill.dataset.speed) === speed);
@@ -253,6 +249,32 @@ export class Controls {
             const pct = (this.timelineScrubber.value / this.timelineScrubber.max) * 100 || 0;
             this.timelineFill.style.width = `${pct}%`;
         }
+    }
+
+    _renderTimelineMarkers() {
+        if (!this.timelineContainer || !this.timelineScrubber) return;
+
+        // Remove existing markers
+        const existing = this.timelineContainer.querySelectorAll('.timeline-marker');
+        existing.forEach(el => el.remove());
+
+        const total = this.timelineScrubber.max || 10000; // Default fallback
+
+        this.timelineMarkers.forEach(param => {
+            const el = document.createElement('div');
+            el.className = `timeline-marker ${param.type.toLowerCase()}`;
+            el.title = `${param.label} (${this._formatTime(param.time)})`;
+
+            const pct = (param.index / total) * 100;
+            el.style.left = `${pct}%`;
+
+            if (param.duration) {
+                const durationPct = (param.durationIndex / total) * 100;
+                el.style.width = `${durationPct}%`;
+            }
+
+            this.timelineContainer.appendChild(el);
+        });
     }
 
     _formatTime(seconds) {

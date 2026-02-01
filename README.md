@@ -26,6 +26,45 @@ Planned RL stack:
 - **Policy**: offline RL / Bayesian optimization over strategy parameters
 - **Reward**: race points and championship points, penalties for DNFs/illegal actions
 
+
+## RL Training (Training 0)
+Baseline run using the current RL loop (general pretrain + per-race fine-tune).
+**Result label:** `training 0`
+**Summary:** strong on a few races, weak on many - this is a baseline to improve.
+
+Example output:
+```
+Pretraining for 3 epochs on 24 events...
+Pretrain epoch 1/3 done
+Pretrain epoch 2/3 done
+Pretrain epoch 3/3 done
+Starting Season Simulation (60 episodes/race)...
+Australian Grand Prix: P1 +25.0 pts (season 25.0)
+Chinese Grand Prix: P21 +0.0 pts (season 25.0)
+Japanese Grand Prix: P21 +0.0 pts (season 25.0)
+Bahrain Grand Prix: P21 +0.0 pts (season 25.0)
+Saudi Arabian Grand Prix: P2 +18.0 pts (season 43.0)
+Miami Grand Prix: P18 +0.0 pts (season 43.0)
+Emilia Romagna Grand Prix: P19 +0.0 pts (season 43.0)
+Monaco Grand Prix: P2 +18.0 pts (season 61.0)
+Spanish Grand Prix: P19 +0.0 pts (season 61.0)
+Canadian Grand Prix: P2 +18.0 pts (season 79.0)
+Austrian Grand Prix: P2 +18.0 pts (season 97.0)
+British Grand Prix: P17 +0.0 pts (season 97.0)
+Belgian Grand Prix: P6 +8.0 pts (season 105.0)
+Hungarian Grand Prix: P21 +0.0 pts (season 105.0)
+Dutch Grand Prix: P19 +0.0 pts (season 105.0)
+Italian Grand Prix: P20 +0.0 pts (season 105.0)
+Azerbaijan Grand Prix: P1 +25.0 pts (season 130.0)
+Singapore Grand Prix: P6 +8.0 pts (season 138.0)
+United States Grand Prix: P20 +0.0 pts (season 138.0)
+Mexico City Grand Prix: P20 +0.0 pts (season 138.0)
+Las Vegas Grand Prix: P3 +15.0 pts (season 153.0)
+Qatar Grand Prix: P2 +18.0 pts (season 171.0)
+Abu Dhabi Grand Prix: P21 +0.0 pts (season 171.0)
+Skipping Sao Paulo Grand Prix: No laptimes for event: Sao Paulo Grand Prix
+```
+
 ## Requirements
 - Python 3.9+
 - pip

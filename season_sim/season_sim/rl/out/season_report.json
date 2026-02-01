@@ -1,0 +1,140 @@
+[
+  {
+    "event": "Australian Grand Prix",
+    "last_points": 25.0,
+    "last_position": 1,
+    "season_points": 25.0
+  },
+  {
+    "event": "Chinese Grand Prix",
+    "last_points": 0.0,
+    "last_position": 21,
+    "season_points": 25.0
+  },
+  {
+    "event": "Japanese Grand Prix",
+    "last_points": 0.0,
+    "last_position": 21,
+    "season_points": 25.0
+  },
+  {
+    "event": "Bahrain Grand Prix",
+    "last_points": 0.0,
+    "last_position": 21,
+    "season_points": 25.0
+  },
+  {
+    "event": "Saudi Arabian Grand Prix",
+    "last_points": 18.0,
+    "last_position": 2,
+    "season_points": 43.0
+  },
+  {
+    "event": "Miami Grand Prix",
+    "last_points": 0.0,
+    "last_position": 18,
+    "season_points": 43.0
+  },
+  {
+    "event": "Emilia Romagna Grand Prix",
+    "last_points": 0.0,
+    "last_position": 19,
+    "season_points": 43.0
+  },
+  {
+    "event": "Monaco Grand Prix",
+    "last_points": 18.0,
+    "last_position": 2,
+    "season_points": 61.0
+  },
+  {
+    "event": "Spanish Grand Prix",
+    "last_points": 0.0,
+    "last_position": 19,
+    "season_points": 61.0
+  },
+  {
+    "event": "Canadian Grand Prix",
+    "last_points": 18.0,
+    "last_position": 2,
+    "season_points": 79.0
+  },
+  {
+    "event": "Austrian Grand Prix",
+    "last_points": 18.0,
+    "last_position": 2,
+    "season_points": 97.0
+  },
+  {
+    "event": "British Grand Prix",
+    "last_points": 0.0,
+    "last_position": 17,
+    "season_points": 97.0
+  },
+  {
+    "event": "Belgian Grand Prix",
+    "last_points": 8.0,
+    "last_position": 6,
+    "season_points": 105.0
+  },
+  {
+    "event": "Hungarian Grand Prix",
+    "last_points": 0.0,
+    "last_position": 21,
+    "season_points": 105.0
+  },
+  {
+    "event": "Dutch Grand Prix",
+    "last_points": 0.0,
+    "last_position": 19,
+    "season_points": 105.0
+  },
+  {
+    "event": "Italian Grand Prix",
+    "last_points": 0.0,
+    "last_position": 20,
+    "season_points": 105.0
+  },
+  {
+    "event": "Azerbaijan Grand Prix",
+    "last_points": 25.0,
+    "last_position": 1,
+    "season_points": 130.0
+  },
+  {
+    "event": "Singapore Grand Prix",
+    "last_points": 8.0,
+    "last_position": 6,
+    "season_points": 138.0
+  },
+  {
+    "event": "United States Grand Prix",
+    "last_points": 0.0,
+    "last_position": 20,
+    "season_points": 138.0
+  },
+  {
+    "event": "Mexico City Grand Prix",
+    "last_points": 0.0,
+    "last_position": 20,
+    "season_points": 138.0
+  },
+  {
+    "event": "Las Vegas Grand Prix",
+    "last_points": 15.0,
+    "last_position": 3,
+    "season_points": 153.0
+  },
+  {
+    "event": "Qatar Grand Prix",
+    "last_points": 18.0,
+    "last_position": 2,
+    "season_points": 171.0
+  },
+  {
+    "event": "Abu Dhabi Grand Prix",
+    "last_points": 0.0,
+    "last_position": 21,
+    "season_points": 171.0
+  }
+]

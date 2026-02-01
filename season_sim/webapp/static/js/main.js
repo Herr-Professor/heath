@@ -10,6 +10,7 @@ import { CarRenderer } from './car_renderer.js';
 import { TimingTower } from './timing_tower.js';
 import { TelemetryPanel } from './telemetry.js';
 import { Controls } from './controls.js';
+import { Overlays } from './overlays.js';
 
 class RaceReplayApp {
     constructor() {
@@ -19,6 +20,7 @@ class RaceReplayApp {
         this.timingTower = null;
         this.telemetry = null;
         this.controls = null;
+        this.overlays = null;
 
         this.raf = null;
         this.lastFrameTime = 0;
@@ -26,6 +28,7 @@ class RaceReplayApp {
         this.lastFrame = null;
         this.followDriver = null;
         this.showTrails = false;
+        this.timeAccumulator = 0;
 
         this.elements = {};
         this._bindElements();
@@ -52,7 +55,8 @@ class RaceReplayApp {
             weatherWind: document.getElementById('weather-wind'),
             weatherCondition: document.getElementById('weather-condition'),
             fullscreenBtn: document.getElementById('fullscreen-btn'),
-            app: document.getElementById('app')
+            app: document.getElementById('app'),
+            overlayContainer: document.getElementById('overlay-container')
         };
     }
 
@@ -81,6 +85,9 @@ class RaceReplayApp {
             onFullscreen: () => this._toggleFullscreen(),
             onTrailsToggle: (enabled) => this._toggleTrails(enabled)
         });
+
+        // Overlays
+        this.overlays = new Overlays(this.elements.overlayContainer);
     }
 
     _bindEvents() {
@@ -212,6 +219,9 @@ class RaceReplayApp {
             this.carRenderer.setDriverTeams(teamMap);
             this.timingTower.setDriverColors(colorMap);
             this.telemetry.setDriverColors(colorMap);
+            if (this.telemetry && meta.track_length_m) {
+                this.telemetry.trackLength = meta.track_length_m;
+            }
 
             // Update UI
             if (this.elements.trackName) {
@@ -224,12 +234,76 @@ class RaceReplayApp {
             // Render first frame
             this._renderFrame(this.engine.currentFrame());
 
+            // Generate Timeline Markers
+            this._generateTimelineMarkers();
+
+            // Show Session Start Message
+            if (this.overlays) {
+                this.overlays.showRaceDirectorMessage('SESSION STARTED', `Tracking ${meta.total_laps} Laps at ${meta.event}`, 'info');
+            }
+
             this._showToast(`Loaded: ${event.replace(/_/g, ' ')}`);
 
         } catch (err) {
             console.error('Load failed:', err);
             this._showToast('Failed to load race', 'error');
         }
+    }
+
+    _generateTimelineMarkers() {
+        if (!this.engine || !this.engine.frames) return;
+
+        const markers = [];
+        const frames = this.engine.frames;
+        let activeState = null;
+        let stateStartIdx = 0;
+
+        // 1. Analyze for Race State (SC/VSC)
+        for (let i = 0; i < frames.length; i++) {
+            const frame = frames[i];
+            const state = frame.race_state;
+
+            if (state !== activeState) {
+                // State changed
+                if (activeState === 'SC' || activeState === 'VSC') {
+                    // End of SC/VSC period
+                    markers.push({
+                        type: activeState,
+                        index: stateStartIdx,
+                        time: frames[stateStartIdx].t,
+                        label: activeState,
+                        durationIndex: i - stateStartIdx,
+                        duration: frame.t - frames[stateStartIdx].t
+                    });
+                }
+
+                if (state === 'SC' || state === 'VSC') {
+                    // Start of SC/VSC period
+                    activeState = state;
+                    stateStartIdx = i;
+                } else {
+                    activeState = null;
+                }
+            }
+        }
+
+        // Close open state at end
+        if (activeState === 'SC' || activeState === 'VSC') {
+            markers.push({
+                type: activeState,
+                index: stateStartIdx,
+                time: frames[stateStartIdx].t,
+                label: activeState,
+                durationIndex: frames.length - stateStartIdx,
+                duration: frames[frames.length - 1].t - frames[stateStartIdx].t
+            });
+        }
+
+        // 2. Add Start/Finish
+        markers.push({ type: 'flag-green', index: 0, time: 0, label: 'START' });
+        markers.push({ type: 'flag-checkered', index: frames.length - 1, time: frames[frames.length - 1].t, label: 'FINISH' });
+
+        this.controls.setTimelineMarkers(markers);
     }
 
     _play() {
@@ -253,20 +327,35 @@ class RaceReplayApp {
         if (!this.engine || !this.engine.playing) return;
 
         const now = performance.now();
-        const dt = now - this.lastFrameTime;
+        const dt = (now - this.lastFrameTime) / 1000; // seconds
         this.lastFrameTime = now;
 
-        // Calculate how many frames to advance based on playback speed
-        // Assuming 30fps data, target 60fps display
-        const framesPerTick = Math.floor(this.playbackSpeed);
+        // Cumulative time to advance
+        this.timeAccumulator += dt * this.playbackSpeed;
 
-        let frame = null;
-        for (let i = 0; i < framesPerTick; i++) {
-            frame = await this.engine.step();
+        const stepTime = 1 / (this.engine.fps || 30);
+        let framesToAdvance = 0;
+
+        while (this.timeAccumulator >= stepTime) {
+            this.timeAccumulator -= stepTime;
+            framesToAdvance++;
         }
 
-        if (frame) {
-            this._renderFrame(frame);
+        if (framesToAdvance > 0) {
+            // Cap to avoid spiral of death if tab was backgrounded
+            if (framesToAdvance > 60) {
+                framesToAdvance = 1;
+                this.timeAccumulator = 0;
+            }
+
+            let frame = null;
+            for (let i = 0; i < framesToAdvance; i++) {
+                frame = await this.engine.step();
+            }
+
+            if (frame) {
+                this._renderFrame(frame);
+            }
         }
 
         this.raf = requestAnimationFrame(() => this._tick());

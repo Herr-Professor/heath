@@ -172,12 +172,22 @@ export function drawCars(ctx, frame, transform, colorsByDriver, history = []) {
     ctx.globalAlpha = 1.0;
   }
 
-  frame.drivers.forEach(d => {
+  const trackLen = frame.track_length || frame.track_length_m || 5000;
+  const byDist = [...frame.drivers].map(d => ({
+    ...d,
+    totalDist: d.total_distance != null
+      ? d.total_distance
+      : ((d.lap || 1) - 1) * trackLen + (d.s || 0)
+  })).sort((a, b) => b.totalDist - a.totalDist);
+  const positionMap = new Map();
+  byDist.forEach((d, idx) => positionMap.set(d.driver, idx + 1));
+
+  byDist.forEach(d => {
     const x = offsetX + (d.x - minX) * scale;
     const y = offsetY + (maxY - d.y) * scale;
     const color = colorsByDriver[d.driver] || '#e10600';
+    const pos = positionMap.get(d.driver);
 
-    // halo
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.25;
     ctx.beginPath();
@@ -187,7 +197,7 @@ export function drawCars(ctx, frame, transform, colorsByDriver, history = []) {
 
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(x, y, d.position === 1 ? dotSize + 2 : dotSize, 0, Math.PI * 2);
+    ctx.arc(x, y, pos === 1 ? dotSize + 2 : dotSize, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = '#0b0f14';
@@ -212,16 +222,42 @@ export function updateLeaderboard(container, frame, sortMode = 'POS', colorsByDr
     container.parentElement.insertBefore(h, container);
   }
 
-  let sorted = [...frame.drivers];
-  if (sortMode === 'GAP') sorted.sort((a, b) => (b.gap_to_leader || 0) - (a.gap_to_leader || 0));
-  else sorted.sort((a, b) => a.position - b.position);
+  // CRITICAL FIX: Recalculate positions from actual track distance
+  const trackLen = frame.track_length || frame.track_length_m || 5000;
+  const driversWithDistance = frame.drivers.map(d => ({
+    ...d,
+    totalDistance: d.total_distance != null
+      ? d.total_distance
+      : ((d.lap || 1) - 1) * trackLen + (d.s || 0)
+  }));
+  
+  const byDistance = [...driversWithDistance].sort((a, b) => b.totalDistance - a.totalDistance);
+  
+  const positionMap = new Map();
+  byDistance.forEach((d, idx) => positionMap.set(d.driver, idx + 1));
+  
+  const correctedDrivers = driversWithDistance.map(d => ({
+    ...d,
+    position: positionMap.get(d.driver)
+  }));
+  
+  let sorted = [...correctedDrivers];
+  if (sortMode === 'GAP') {
+    sorted.sort((a, b) => (b.gap_to_leader || 0) - (a.gap_to_leader || 0));
+  } else {
+    sorted.sort((a, b) => a.position - b.position);
+  }
 
   container.innerHTML = '';
   sorted.forEach(r => {
     let gapStr = 'Leader';
     if (r.position !== 1) {
-      if (r.gap_to_leader != null) gapStr = `+${Math.round(r.gap_to_leader)}m`;
-      else gapStr = `+${Math.round(r.gap_ahead || 0)}m`;
+      const ahead = sorted.find(d => d.position === r.position - 1);
+      if (ahead) {
+        gapStr = `+${Math.abs(r.totalDistance - ahead.totalDistance).toFixed(0)}m`;
+      } else if (r.gap_to_leader != null) {
+        gapStr = `+${Math.round(r.gap_to_leader)}m`;
+      }
     }
     const row = document.createElement('div');
     row.className = `row ${r.position === 1 ? 'leader' : ''} ${r.in_pit ? 'pit' : ''}`.trim();

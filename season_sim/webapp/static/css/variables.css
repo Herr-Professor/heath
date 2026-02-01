@@ -1,5 +1,6 @@
 /* ============================================
    F1 Race Replay - Design System Variables
+   Premium F1 TV Broadcast Style
    ============================================ */
 
 :root {
@@ -8,42 +9,76 @@
     --bg-secondary: #0f1318;
     --bg-tertiary: #151a22;
     --bg-elevated: #1a2028;
+    --bg-carbon: #0d0f12;
 
-    /* Glass morphism */
-    --glass-bg: rgba(15, 19, 24, 0.85);
+    /* Carbon Fiber Texture */
+    --carbon-pattern: repeating-linear-gradient(0deg,
+            transparent,
+            transparent 2px,
+            rgba(255, 255, 255, 0.02) 2px,
+            rgba(255, 255, 255, 0.02) 4px);
+
+    /* Broadcast Gradients */
+    --gradient-header: linear-gradient(180deg, #1a1d24 0%, #0a0c10 100%);
+    --gradient-panel: linear-gradient(135deg, rgba(20, 24, 32, 0.95) 0%, rgba(10, 12, 16, 0.98) 100%);
+    --gradient-timing-row: linear-gradient(90deg, rgba(255, 255, 255, 0.02) 0%, transparent 100%);
+    --gradient-leader: linear-gradient(90deg, rgba(225, 6, 0, 0.25) 0%, transparent 60%);
+    --gradient-purple: linear-gradient(90deg, rgba(153, 69, 255, 0.3) 0%, transparent 60%);
+    --gradient-track-surface: linear-gradient(90deg, #1a1a1a 0%, #2a2a2a 50%, #1a1a1a 100%);
+
+    /* Glass morphism - Enhanced */
+    --glass-bg: rgba(15, 19, 24, 0.92);
+    --glass-bg-dark: rgba(8, 10, 14, 0.95);
     --glass-border: rgba(255, 255, 255, 0.08);
-    --glass-blur: 12px;
+    --glass-border-bright: rgba(255, 255, 255, 0.15);
+    --glass-blur: 16px;
 
     /* Text */
     --text-primary: #ffffff;
     --text-secondary: #a1a7b3;
     --text-muted: #6b7280;
     --text-accent: #e10600;
+    --text-highlight: #00d4ff;
 
     /* Accent & Status */
     --accent-red: #e10600;
+    --accent-red-bright: #ff1801;
     --accent-cyan: #00d4ff;
+    --accent-cyan-bright: #00e5ff;
     --accent-green: #00c853;
+    --accent-green-bright: #00e676;
     --accent-yellow: #ffd100;
     --accent-purple: #9945ff;
+    --accent-purple-bright: #b366ff;
+    --accent-orange: #ff8000;
 
     /* Race State Colors */
     --state-green: #00c853;
     --state-sc: #ffd100;
     --state-vsc: #9945ff;
     --state-red: #e10600;
+    --state-checkered: repeating-conic-gradient(#000 0% 25%, #fff 0% 50%);
 
     /* Borders */
     --border-subtle: rgba(255, 255, 255, 0.06);
     --border-default: rgba(255, 255, 255, 0.1);
     --border-accent: rgba(225, 6, 0, 0.5);
+    --border-live: rgba(0, 212, 255, 0.5);
 
-    /* Shadows */
+    /* Shadows - Enhanced with broadcast glow */
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
     --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
-    --shadow-glow-red: 0 0 20px rgba(225, 6, 0, 0.4);
-    --shadow-glow-cyan: 0 0 20px rgba(0, 212, 255, 0.4);
+    --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
+    --shadow-glow-red: 0 0 20px rgba(225, 6, 0, 0.4), 0 0 40px rgba(225, 6, 0, 0.2);
+    --shadow-glow-cyan: 0 0 20px rgba(0, 212, 255, 0.4), 0 0 40px rgba(0, 212, 255, 0.2);
+    --shadow-glow-purple: 0 0 20px rgba(153, 69, 255, 0.4), 0 0 40px rgba(153, 69, 255, 0.2);
+    --shadow-glow-green: 0 0 20px rgba(0, 200, 83, 0.4);
+    --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+
+    /* Live Data Indicators */
+    --live-pulse: 0 0 0 0 rgba(0, 212, 255, 0.7);
+    --battle-glow: 0 0 12px rgba(255, 128, 0, 0.6);
 
     /* === F1 Team Colors (2025) === */
     --team-redbull: #3671c6;
@@ -77,10 +112,15 @@
     --tire-wet: #0067ad;
 
     /* === Typography === */
-    --font-display: 'Teko', 'Rajdhani', system-ui, sans-serif;
-    --font-body: 'Rajdhani', 'Inter', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
+    /* F1 uses Titillium Web - clean, modern, technical */
+    --font-display: 'Titillium Web', 'Teko', 'Rajdhani', system-ui, sans-serif;
+    --font-body: 'Titillium Web', 'Rajdhani', 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+    --font-data: 'JetBrains Mono', monospace;
+    /* For timing data */
 
+    --text-2xs: 0.625rem;
+    /* 10px - micro labels */
     --text-xs: 0.6875rem;
     /* 11px */
     --text-sm: 0.75rem;
@@ -97,11 +137,23 @@
     /* 32px */
     --text-4xl: 2.5rem;
     /* 40px */
+    --text-5xl: 3rem;
+    /* 48px - large displays */
+    --text-6xl: 4rem;
+    /* 64px - hero numbers */
 
+    --weight-light: 300;
     --weight-regular: 400;
     --weight-medium: 500;
     --weight-semibold: 600;
     --weight-bold: 700;
+    --weight-black: 900;
+
+    /* Letter spacing for display text */
+    --tracking-tight: -0.02em;
+    --tracking-normal: 0;
+    --tracking-wide: 0.05em;
+    --tracking-wider: 0.1em;
 
     /* === Spacing === */
     --space-1: 0.25rem;

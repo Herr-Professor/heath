@@ -15,7 +15,8 @@ app = Flask(__name__, static_folder=str(BASE_DIR / "static"), static_url_path=""
 
 
 def list_events():
-    events = sorted([p.name.split("__", 1)[0] for p in RECON_DIR.glob("*__Race_order.parquet")])
+    # List events from race_frames (pure FastF1 data only)
+    events = sorted([p.stem for p in FRAMES_DIR.glob("*.jsonl")])
     return events
 
 
@@ -26,21 +27,53 @@ def api_events():
 
 @app.get("/api/race")
 def api_race():
-    event = request.args.get("event")
-    if not event:
-        return jsonify({"error": "event required"}), 400
-    path = RECON_DIR / f"{event}__Race_order.parquet"
-    if not path.exists():
-        return jsonify({"error": "event not found"}), 404
+    # Deprecated - use /api/race_frames instead
+    return jsonify({"error": "Use /api/race_frames instead"}), 404
 
-    df = pd.read_parquet(path)
-    stride = int(request.args.get("stride", "1"))
-    if stride > 1:
-        bins = df["time_bin"].sort_values().unique()[::stride]
-        df = df[df["time_bin"].isin(bins)]
 
-    records = df.to_dict(orient="records")
-    return jsonify({"event": event, "session": "Race", "records": records})
+def _track_candidates(event: str):
+    names = []
+    for name in (event, event.replace("_", " "), event.replace(" ", "_")):
+        if name not in names:
+            names.append(name)
+    candidates = []
+    for name in names:
+        path = TRACK_DIR / f"{name}__Race.json"
+        if not path.exists():
+            continue
+        with path.open() as f:
+            data = json.load(f)
+        s_arr = data.get("s") or []
+        total_len = float(data.get("total_length") or (s_arr[-1] if s_arr else 0.0))
+        candidates.append((path, data, total_len))
+    return candidates
+
+
+def _resolve_track(event: str):
+    candidates = _track_candidates(event)
+    if not candidates:
+        return None
+
+    meta_path = FRAMES_DIR / f"{event}.meta.json"
+    meta = None
+    if meta_path.exists():
+        with meta_path.open() as f:
+            meta = json.load(f)
+
+    if meta:
+        track_ref = meta.get("track_ref")
+        if track_ref:
+            direct = TRACK_DIR / track_ref
+            if direct.exists():
+                with direct.open() as f:
+                    return json.load(f)
+
+        track_len = meta.get("track_length_m")
+        if track_len:
+            candidates.sort(key=lambda item: abs(item[2] - float(track_len)))
+            return candidates[0][1]
+
+    return candidates[0][1]
 
 
 @app.get("/api/track")
@@ -48,11 +81,9 @@ def api_track():
     event = request.args.get("event")
     if not event:
         return jsonify({"error": "event required"}), 400
-    path = TRACK_DIR / f"{event}__Race.json"
-    if not path.exists():
+    data = _resolve_track(event)
+    if not data:
         return jsonify({"error": "track not found"}), 404
-    with path.open() as f:
-        data = json.load(f)
     return jsonify(data)
 
 
