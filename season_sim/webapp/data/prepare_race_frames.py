@@ -12,11 +12,13 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from season_sim.common.events import canonical_event_name, canonical_event_slug
+from season_sim.common.paths import LAPTIMES_ROOT, RACE_FRAMES_ROOT, RECONSTRUCTION_ROOT, SOURCE_ROOT, TRACK_REFERENCE_ROOT
 from season_sim.webapp.colors import team_color
 
 
 def _track_candidates(event: str) -> List[Tuple[Path, Dict, float]]:
-    base = Path("season_sim/data/cache/track_reference")
+    base = TRACK_REFERENCE_ROOT
     names = []
     for name in (event, event.replace("_", " "), event.replace(" ", "_")):
         if name not in names:
@@ -51,32 +53,19 @@ def load_track(event: str, recon: pd.DataFrame) -> Tuple[Dict, Path]:
 
 
 def load_reconstruction(event: str) -> pd.DataFrame:
-    # Reconstruction files use spaces: Australian Grand Prix__Race_order.parquet
-    base = Path("season_sim/data/cache/reconstruction")
-    # Try spaces first
-    path = base / f"{event.replace('_', ' ')}__Race_order.parquet"
-    if not path.exists():
-        # Fallback to underscores
-        path = base / f"{event.replace(' ', '_')}__Race_order.parquet"
-        
+    path = RECONSTRUCTION_ROOT / f"{event}__Race_order.parquet"
     return pd.read_parquet(path)
 
 
 def load_laptimes(event: str) -> pd.DataFrame:
-    path = Path("season_sim/data/parquet/laptimes")
-    dataset = ds.dataset(str(path), format="parquet", partitioning="hive")
-    event_space = event.replace("_", " ")
-    filt = ((ds.field("event") == event) | (ds.field("event") == event_space)) & (ds.field("session") == "Race")
-    table = dataset.to_table(filter=filt)
+    dataset = ds.dataset(str(LAPTIMES_ROOT), format="parquet", partitioning="hive")
+    filt = (ds.field("event") == event) & (ds.field("session") == "Race")
+    table = dataset.to_table(columns=["event", "session", "driver", "lap", "time", "compound", "stint", "life"], filter=filt)
     return table.to_pandas()
 
 
 def load_drivers(event: str) -> List[Dict]:
-    # Try to load drivers.json from event Race
-    base = Path("season_sim/data/source/tracinginsights-2025")
-    drivers_path = base / event / "Race" / "drivers.json"
-    if not drivers_path.exists():
-        drivers_path = base / event.replace("_", " ") / "Race" / "drivers.json"
+    drivers_path = SOURCE_ROOT / event / "Race" / "drivers.json"
     if drivers_path.exists():
         with drivers_path.open() as f:
             data = json.load(f)
@@ -161,6 +150,49 @@ def progress_to_s(progress_val: float, track_len: float, direction: int) -> floa
     return s_val
 
 
+def build_progress_series(times: np.ndarray, s_vals: np.ndarray, laps: np.ndarray, track_len: float, direction: int) -> np.ndarray:
+    """Build a monotonic progress series, preferring time-based lap interpolation."""
+    times = np.asarray(times, dtype=float)
+    s_vals = np.asarray(s_vals, dtype=float)
+    laps = np.asarray(laps, dtype=float)
+
+    # Normalize s into track range
+    if track_len:
+        s_vals = np.mod(s_vals, track_len)
+
+    # Align series direction to event direction
+    series_dir = infer_series_direction(times, s_vals, laps)
+    if series_dir != direction and track_len:
+        s_vals = (track_len - s_vals) % track_len
+
+    # Base progress from s
+    if direction > 0:
+        progress_s = (laps - 1) * track_len + s_vals
+    else:
+        progress_s = (laps - 1) * track_len + (track_len - s_vals)
+
+    if track_len <= 0 or len(times) == 0:
+        return np.maximum.accumulate(progress_s)
+
+    # Time-based per-lap interpolation to avoid flattening from noisy s
+    progress = progress_s.copy()
+    for lap_val in np.unique(laps):
+        mask = laps == lap_val
+        if mask.sum() < 2:
+            continue
+        t_lap = times[mask]
+        t0 = float(np.min(t_lap))
+        t1 = float(np.max(t_lap))
+        dur = t1 - t0
+        if dur <= 1e-6:
+            continue
+        frac = (t_lap - t0) / dur
+        frac = np.clip(frac, 0.0, 1.0)
+        progress[mask] = (lap_val - 1) * track_len + frac * track_len
+
+    return np.maximum.accumulate(progress)
+
+
 def build_driver_maps(laptimes: pd.DataFrame) -> Tuple[Dict[Tuple[str, int], str], Dict[Tuple[str, int], int], Dict[str, float], Dict[Tuple[str, int], bool]]:
     laptimes = laptimes.copy()
     laptimes["lap"] = pd.to_numeric(laptimes.get("lap"), errors="coerce")
@@ -207,10 +239,13 @@ def build_driver_maps(laptimes: pd.DataFrame) -> Tuple[Dict[Tuple[str, int], str
 
 
 def generate_frames(event: str, fps: int, out_dir: Path) -> None:
-    recon = load_reconstruction(event)
-    track, track_path = load_track(event, recon)
-    laptimes = load_laptimes(event)
-    drivers_meta = load_drivers(event)
+    event_name = canonical_event_name(event)
+    event_slug = canonical_event_slug(event_name)
+
+    recon = load_reconstruction(event_name)
+    track, track_path = load_track(event_name, recon)
+    laptimes = load_laptimes(event_name)
+    drivers_meta = load_drivers(event_name)
 
     s_arr = track["s"]
     ref_points = track["ref_points"]
@@ -222,7 +257,7 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
 
     # build metadata
     driver_team = {d["driver"]: d.get("team") for d in drivers_meta}
-    drivers = sorted(recon["driver"].unique())
+    drivers = sorted(str(d) for d in recon["driver"].unique())
     driver_meta = []
     for d in drivers:
         team = driver_team.get(d, "Unknown")
@@ -251,22 +286,7 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
         lap = pd.to_numeric(df["lap"], errors="coerce").to_numpy()
         state = df["race_state"].to_numpy()
 
-        # Normalize s into track range
-        s = np.mod(s, track_len) if track_len else s
-
-        # Align series direction to event direction
-        series_dir = infer_series_direction(t, s, lap)
-        if series_dir != direction and track_len:
-            s = (track_len - s) % track_len
-
-        # Compute monotonic progress distance
-        if direction > 0:
-            progress = (lap - 1) * track_len + s
-        else:
-            progress = (lap - 1) * track_len + (track_len - s)
-
-        # Enforce monotonicity to avoid visual teleporting from noisy telemetry
-        progress = np.maximum.accumulate(progress)
+        progress = build_progress_series(t, s, lap, track_len, direction)
 
         series[d] = {
             "t": t,
@@ -285,25 +305,11 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
 
         ai_data = simulate_race(track_len, max_lap, race_history, laptimes, driver_code="FER_AI")
 
-        # Placeholder gap (will be recomputed by distance later when AI is present)
-        ai_gap_m = np.zeros_like(ai_data["t"], dtype=float)
-        ai_pos = np.full_like(ai_data["t"], 21)
-        
         ai_t = np.asarray(ai_data["t"], dtype=float)
         ai_s = np.asarray(ai_data["s"], dtype=float)
         ai_lap = np.asarray(ai_data["lap"], dtype=float)
 
-        ai_s = np.mod(ai_s, track_len) if track_len else ai_s
-        ai_dir = infer_series_direction(ai_t, ai_s, ai_lap)
-        if ai_dir != direction and track_len:
-            ai_s = (track_len - ai_s) % track_len
-
-        if direction > 0:
-            ai_progress = (ai_lap - 1) * track_len + ai_s
-        else:
-            ai_progress = (ai_lap - 1) * track_len + (track_len - ai_s)
-
-        ai_progress = np.maximum.accumulate(ai_progress)
+        ai_progress = build_progress_series(ai_t, ai_s, ai_lap, track_len, direction)
 
         series["FER_AI"] = {
             "t": ai_t,
@@ -338,12 +344,12 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
         pass
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    frames_path = out_dir / f"{event}.jsonl"
-    meta_path = out_dir / f"{event}.meta.json"
+    frames_path = out_dir / f"{event_slug}.jsonl"
+    meta_path = out_dir / f"{event_slug}.meta.json"
 
     with meta_path.open("w") as f:
         json.dump({
-            "event": event,
+            "event": event_slug,
             "session": "Race",
             "fps": fps,
             "total_laps": max_lap,
@@ -372,8 +378,18 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
                 # nearest index for discrete fields
                 idx = np.searchsorted(times, t, side="right") - 1
                 idx = max(0, min(idx, len(times) - 1))
-                lap = int(sdata["lap"][idx])
                 state = str(sdata["state"][idx])
+
+                # derive lap from progress to stay consistent at high FPS
+                if track_len > 0:
+                    lap_from_progress = int(total_dist_val // track_len) + 1
+                    if lap_from_progress < 1:
+                        lap_from_progress = 1
+                    if max_lap > 0:
+                        lap_from_progress = min(lap_from_progress, max_lap)
+                    lap = lap_from_progress
+                else:
+                    lap = int(sdata["lap"][idx])
                 if state != "GREEN":
                     race_state = state
 
@@ -421,9 +437,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--event", required=True)
     parser.add_argument("--fps", type=int, default=30)
+    parser.add_argument("--out-dir", default=str(RACE_FRAMES_ROOT))
     args = parser.parse_args()
 
-    out_dir = Path("season_sim/data/cache/race_frames")
+    out_dir = Path(args.out_dir)
     generate_frames(args.event, args.fps, out_dir)
 
 

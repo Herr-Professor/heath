@@ -1,15 +1,22 @@
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Dict
 
 import numpy as np
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path = [p for p in sys.path if Path(p or ".").resolve() != SCRIPT_DIR]
+
 try:
+    from season_sim.common.paths import CACHE_ROOT as DEFAULT_CACHE_ROOT, RL_OUT_ROOT
     from season_sim.rl.calendar import get_season_event_order
     from season_sim.rl.env import RaceEnv
     from season_sim.rl.policy import MLPPolicy
 except ModuleNotFoundError:
+    DEFAULT_CACHE_ROOT = Path('season_sim/data/cache')
+    RL_OUT_ROOT = Path('season_sim/rl/out')
     from rl.calendar import get_season_event_order
     from rl.env import RaceEnv
     from rl.policy import MLPPolicy
@@ -55,7 +62,7 @@ def train_race(env: RaceEnv, policy: MLPPolicy, episodes: int = 200, lr: float =
 
 
 
-def train_single(event: str, output_dir: str = 'season_sim/rl/out', episodes: int = 200, lr: float = 0.01):
+def train_single(event: str, output_dir: str = str(RL_OUT_ROOT), episodes: int = 200, lr: float = 0.01):
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     env = RaceEnv(event)
@@ -66,15 +73,11 @@ def train_single(event: str, output_dir: str = 'season_sim/rl/out', episodes: in
     print(f"{event}: P{result.get('last_position')} +{result.get('last_points')} pts")
 
 
-def train_season(cache_root: str = 'data/cache', output_dir: str = 'season_sim/rl/out', episodes: int = 200, lr: float = 0.01, pretrain_epochs: int = 3, finetune_episodes: int = 60):
+def train_season(cache_root: str = str(DEFAULT_CACHE_ROOT), output_dir: str = str(RL_OUT_ROOT), episodes: int = 200, lr: float = 0.01, pretrain_epochs: int = 3, finetune_episodes: int = 60):
     events = get_season_event_order(Path(cache_root))
     if not events:
-        print(f"No events found in {cache_root}. Checking alternative path...")
-        # Fallback to try 'season_sim/data/cache' if data/cache failed
-        events = get_season_event_order(Path('season_sim/data/cache'))
-        if not events:
-            print("ERROR: No events found. Please check your data/cache directory.")
-            return
+        print(f"ERROR: No events found in {cache_root}.")
+        return
 
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)

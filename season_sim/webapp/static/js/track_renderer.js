@@ -9,15 +9,15 @@ export class TrackRenderer {
         this.ctx = canvas.getContext('2d');
         this.track = null;
         this.transform = null;
-        this.camera = { x: 0, y: 0, zoom: 1 };
         this.followDriver = null;
         this.animationFrame = 0;
+        this.gridOverlay = null;
 
         // Premium F1 Broadcast Visual Settings
         this.settings = {
             // Track dimensions - refined for clarity
-            trackWidth: 8,
-            borderWidth: 2,
+            trackWidthPx: 28,
+            borderWidthPx: 2,
 
             // Track surface colors - realistic asphalt
             trackColor: '#1a1d21',
@@ -54,8 +54,14 @@ export class TrackRenderer {
             // Overall polish
             antiAlias: true,
             shadowBlur: 12,
-            glowEnabled: true
+            glowEnabled: true,
+
+            // Layout
+            trackPadding: 24,
+            defaultZoom: 1.0
         };
+
+        this.camera = { x: 0, y: 0, zoom: this.settings.defaultZoom };
 
         // DRS pulse state
         this.drsPulse = 0;
@@ -84,13 +90,21 @@ export class TrackRenderer {
         this._computeTransform();
     }
 
+    setGridOverlay(slots) {
+        this.gridOverlay = Array.isArray(slots) ? slots : null;
+    }
+
+    clearGridOverlay() {
+        this.gridOverlay = null;
+    }
+
     setCamera(camera) {
         this.camera = { ...this.camera, ...camera };
         this._computeTransform();
     }
 
     resetCamera() {
-        this.camera = { x: 0, y: 0, zoom: 1 };
+        this.camera = { x: 0, y: 0, zoom: this.settings.defaultZoom };
         this.followDriver = null;
         this._computeTransform();
     }
@@ -107,7 +121,7 @@ export class TrackRenderer {
         const dpr = window.devicePixelRatio || 1;
         const w = this.canvas.width / dpr;
         const h = this.canvas.height / dpr;
-        const pad = 50;
+        const pad = this.settings.trackPadding;
 
         const availW = w - pad * 2;
         const availH = h - pad * 2;
@@ -166,6 +180,7 @@ export class TrackRenderer {
         this._drawSectors(ctx);
         this._drawCorners(ctx);
         this._drawStartFinish(ctx);
+        this._drawGridBoxes(ctx);
 
         // Race state overlay
         if (raceState === 'SC' || raceState === 'VSC') {
@@ -173,6 +188,88 @@ export class TrackRenderer {
         }
 
         return this.transform;
+    }
+
+    renderGridScene(rows = 10) {
+        const ctx = this.ctx;
+        const dpr = window.devicePixelRatio || 1;
+        const w = this.canvas.width / dpr;
+        const h = this.canvas.height / dpr;
+
+        // Background
+        const bgGrad = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.8);
+        bgGrad.addColorStop(0, '#0f1216');
+        bgGrad.addColorStop(0.5, '#0a0c10');
+        bgGrad.addColorStop(1, '#050607');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+        this._drawBackgroundGrid(ctx, w, h);
+
+        const roadWidth = Math.min(w * 0.88, w - 80);
+        const roadHeight = Math.min(180, h * 0.25);
+        const roadX = (w - roadWidth) / 2;
+        const roadY = (h - roadHeight) / 2;
+
+        // Road base
+        ctx.save();
+        ctx.fillStyle = this.settings.trackColor;
+        ctx.fillRect(roadX, roadY, roadWidth, roadHeight);
+
+        // Road edges
+        ctx.strokeStyle = this.settings.borderColor;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(roadX, roadY, roadWidth, roadHeight);
+
+        // Kerbs (top/bottom)
+        ctx.fillStyle = this.settings.kerbColors.red;
+        ctx.fillRect(roadX, roadY - 6, roadWidth, 6);
+        ctx.fillRect(roadX, roadY + roadHeight, roadWidth, 6);
+        ctx.fillStyle = this.settings.kerbColors.white;
+        for (let i = 0; i < roadWidth; i += 24) {
+            ctx.fillRect(roadX + i, roadY - 6, 12, 6);
+            ctx.fillRect(roadX + i, roadY + roadHeight, 12, 6);
+        }
+
+        // Center line
+        ctx.strokeStyle = this.settings.centerLineColor;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([18, 22]);
+        ctx.beginPath();
+        ctx.moveTo(roadX, roadY + roadHeight / 2);
+        ctx.lineTo(roadX + roadWidth, roadY + roadHeight / 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Grid boxes
+        const rowsSafe = Math.max(1, rows);
+        const usable = roadWidth * 0.8;
+        const startX = roadX + roadWidth * 0.1;
+        const rowSpacing = rowsSafe > 1 ? usable / (rowsSafe - 1) : 0;
+        const boxW = Math.min(38, rowSpacing * 0.7);
+        const boxH = Math.min(18, roadHeight * 0.25);
+        const topY = roadY + roadHeight * 0.30;
+        const botY = roadY + roadHeight * 0.62;
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 1;
+        for (let r = 0; r < rowsSafe; r++) {
+            const x = startX + r * rowSpacing - boxW / 2;
+            ctx.strokeRect(x, topY - boxH / 2, boxW, boxH);
+            ctx.strokeRect(x, botY - boxH / 2, boxW, boxH);
+        }
+
+        ctx.restore();
+
+        return {
+            transform: { screen: true },
+            roadX,
+            roadY,
+            roadWidth,
+            roadHeight,
+            startX,
+            rowSpacing,
+            topY,
+            botY
+        };
     }
 
     _drawBackgroundGrid(ctx, w, h) {
@@ -204,7 +301,7 @@ export class TrackRenderer {
 
         // Outer shadow for depth
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
-        ctx.lineWidth = this.settings.trackWidth + 16;
+        ctx.lineWidth = this.settings.trackWidthPx + 16;
         ctx.filter = 'blur(8px)';
         this._strokeTrack(ctx, pts);
         ctx.filter = 'none';
@@ -226,13 +323,13 @@ export class TrackRenderer {
                 ? 'rgba(255, 209, 0, 0.15)'
                 : 'rgba(153, 69, 255, 0.15)';
             ctx.strokeStyle = glowColor;
-            ctx.lineWidth = this.settings.trackWidth + 20;
+            ctx.lineWidth = this.settings.trackWidthPx + 20;
             this._strokeTrack(ctx, pts);
         }
 
         // Track border (white edge lines)
         ctx.strokeStyle = this.settings.borderColor;
-        ctx.lineWidth = this.settings.trackWidth + this.settings.borderWidth * 2;
+        ctx.lineWidth = this.settings.trackWidthPx + this.settings.borderWidthPx * 2;
         this._strokeTrack(ctx, pts);
 
         // Track surface with gradient effect
@@ -242,7 +339,7 @@ export class TrackRenderer {
         surfaceGrad.addColorStop(1, this.settings.trackColor);
 
         ctx.strokeStyle = surfaceGrad;
-        ctx.lineWidth = this.settings.trackWidth;
+        ctx.lineWidth = this.settings.trackWidthPx;
         this._strokeTrack(ctx, pts);
 
         // Subtle centerline
@@ -322,7 +419,7 @@ export class TrackRenderer {
         ];
 
         ctx.save();
-        ctx.lineWidth = this.settings.trackWidth + 2;
+        ctx.lineWidth = this.settings.trackWidthPx + 2;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
@@ -340,7 +437,7 @@ export class TrackRenderer {
             // Animated pulsing outer glow
             const pulseIntensity = 0.2 + this.drsPulse * 0.3; // 0.2 to 0.5
             ctx.strokeStyle = `rgba(0, 212, 255, ${pulseIntensity})`;
-            ctx.lineWidth = this.settings.trackWidth + 14 + this.drsPulse * 6;
+            ctx.lineWidth = this.settings.trackWidthPx + 14 + this.drsPulse * 6;
             ctx.beginPath();
             zonePts.forEach((p, i) => {
                 const [x, y] = this.worldToScreen(p);
@@ -351,7 +448,7 @@ export class TrackRenderer {
 
             // Inner glow
             ctx.strokeStyle = 'rgba(0, 212, 255, 0.4)';
-            ctx.lineWidth = this.settings.trackWidth + 6;
+            ctx.lineWidth = this.settings.trackWidthPx + 6;
             ctx.beginPath();
             zonePts.forEach((p, i) => {
                 const [x, y] = this.worldToScreen(p);
@@ -529,6 +626,29 @@ export class TrackRenderer {
         ctx.font = 'bold 10px Rajdhani, sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText('START/FINISH', x1 + 8, y1 - 8);
+
+        ctx.restore();
+    }
+
+    _drawGridBoxes(ctx) {
+        if (!this.gridOverlay || !this.gridOverlay.length) return;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1;
+
+        this.gridOverlay.forEach(slot => {
+            const [sx, sy] = this.worldToScreen([slot.x, slot.y]);
+            const w = (slot.widthPx || 24);
+            const h = (slot.heightPx || 14);
+            const angle = slot.angle || 0;
+
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(angle);
+            ctx.strokeRect(-w / 2, -h / 2, w, h);
+            ctx.restore();
+        });
 
         ctx.restore();
     }

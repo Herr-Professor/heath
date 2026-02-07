@@ -1,0 +1,13 @@
+{
+  "events": [
+    "Saudi Arabian Grand Prix",
+    "Monaco Grand Prix",
+    "United States Grand Prix"
+  ],
+  "episodes_per_event": 24,
+  "seed": 2026,
+  "epsilon": 0.35,
+  "transitions": 4416,
+  "obs_dim": 19,
+  "num_actions": 18
+}

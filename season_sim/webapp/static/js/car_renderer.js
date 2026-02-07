@@ -50,6 +50,8 @@ export class CarRenderer {
             this._drawTrails(ctx, transform);
         }
 
+        const prevPositions = this.lastPositions || {};
+
         // Reset label layout for this frame
         this.labelRects = [];
 
@@ -64,7 +66,8 @@ export class CarRenderer {
             this._drawCar(ctx, driver, transform, {
                 isFollowed: followDriver === driver.driver,
                 isLeader: driver.position === 1,
-                isPodium: driver.position <= 3
+                isPodium: driver.position <= 3,
+                prevPositions
             });
         });
 
@@ -75,6 +78,12 @@ export class CarRenderer {
         } else {
             this.history = [];
         }
+
+        // Update last positions for smooth rotation even when trails are off
+        this.lastPositions = {};
+        frame.drivers.forEach(d => {
+            this.lastPositions[d.driver] = { x: d.x, y: d.y };
+        });
     }
 
     _drawTrails(ctx, transform) {
@@ -147,7 +156,7 @@ export class CarRenderer {
     }
 
     _drawCar(ctx, driver, transform, options = {}) {
-        const { isFollowed = false, isLeader = false, isPodium = false } = options;
+        const { isFollowed = false, isLeader = false, isPodium = false, prevPositions = {} } = options;
         const [x, y] = this._worldToScreen(driver, transform);
         const color = this.driverColors[driver.driver] || '#888888';
 
@@ -157,16 +166,13 @@ export class CarRenderer {
 
         ctx.save();
 
-        // Calculate rotation from position delta
+        // Calculate rotation from previous position (screen-space)
         let rotation = 0;
-        if (this.history.length > 0) {
-            const lastFrame = this.history[this.history.length - 1];
-            const lastDriver = lastFrame.drivers.find(d => d.driver === driver.driver);
-            if (lastDriver) {
-                const [lastX, lastY] = this._worldToScreen(lastDriver, transform);
-                if (Math.hypot(x - lastX, y - lastY) > 0.5) {
-                    rotation = Math.atan2(y - lastY, x - lastX);
-                }
+        const lastPos = prevPositions[driver.driver];
+        if (lastPos) {
+            const [lastX, lastY] = this._worldToScreen(lastPos, transform);
+            if (Math.hypot(x - lastX, y - lastY) > 0.5) {
+                rotation = Math.atan2(y - lastY, x - lastX);
             }
         }
 
@@ -302,24 +308,45 @@ export class CarRenderer {
         let tagX = x + 8;
         let tagY = y - 18;
 
-        const placed = this._placeLabel(tagX, tagY, boxWidth, boxHeight);
-        tagX = placed.x;
-        tagY = placed.y;
+        if (driver.grid_mode) {
+            const side = driver.grid_side || 1;
+            tagX = side < 0 ? x - boxWidth - 14 : x + 10;
+            tagY = y - 12;
+        } else if (!driver.compact_label) {
+            const placed = this._placeLabel(tagX, tagY, boxWidth, boxHeight);
+            tagX = placed.x;
+            tagY = placed.y;
+        }
 
-        ctx.beginPath();
-        ctx.roundRect(tagX, tagY, boxWidth, boxHeight, 3);
-        ctx.fill();
-        ctx.stroke();
+        if (driver.compact_label && !driver.grid_mode) {
+            const compactW = textWidth + 8;
+            const compactH = 12;
+            const cx = x - compactW / 2;
+            const cy = y - 20;
+            ctx.beginPath();
+            ctx.roundRect(cx, cy, compactW, compactH, 3);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(driver.driver, x, cy + compactH / 2 + 0.5);
+        } else {
+            ctx.beginPath();
+            ctx.roundRect(tagX, tagY, boxWidth, boxHeight, 3);
+            ctx.fill();
+            ctx.stroke();
 
-        // Name Text
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(driver.driver, tagX + 6, tagY + 7);
+            // Name Text
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(driver.driver, tagX + 6, tagY + 7);
 
-        // 3. Tire Compound Indicator (Circle with Letter)
-        if (driver.compound) {
-            this._drawTireIndicator(ctx, x + 8 + boxWidth + 2, tagY + 7, driver.compound);
+            // 3. Tire Compound Indicator (Circle with Letter)
+            if (driver.compound) {
+                this._drawTireIndicator(ctx, x + 8 + boxWidth + 2, tagY + 7, driver.compound);
+            }
         }
 
         // 4. Pit Status
@@ -371,12 +398,19 @@ export class CarRenderer {
     }
 
     _worldToScreen(driver, transform) {
+        if (driver && driver.screen) {
+            return [driver.x, driver.y];
+        }
         if (!transform) return [0, 0];
         const { minX, maxY, scale, offsetX, offsetY } = transform;
         return [
             offsetX + (driver.x - minX) * scale,
             offsetY + (maxY - driver.y) * scale
         ];
+    }
+
+    getDriverScreenPosition(driver, transform) {
+        return this._worldToScreen(driver, transform);
     }
 
     _hexToRgba(hex, alpha) {

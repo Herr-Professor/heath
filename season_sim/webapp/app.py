@@ -1,8 +1,15 @@
 import json
+import sys
 from pathlib import Path
 
 from flask import Flask, jsonify, send_from_directory, request
 import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from season_sim.common.events import sort_event_slugs_for_viewer
 
 BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent.parent
@@ -15,8 +22,8 @@ app = Flask(__name__, static_folder=str(BASE_DIR / "static"), static_url_path=""
 
 
 def list_events():
-    # List events from race_frames (pure FastF1 data only)
-    events = sorted([p.stem for p in FRAMES_DIR.glob("*.jsonl")])
+    events = [p.stem for p in FRAMES_DIR.glob("*.jsonl")]
+    events = sort_event_slugs_for_viewer(events)
     return events
 
 

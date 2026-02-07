@@ -1,0 +1,154 @@
+{
+  "seed": 2026,
+  "events": [
+    "Saudi Arabian Grand Prix",
+    "Monaco Grand Prix",
+    "United States Grand Prix"
+  ],
+  "episodes_per_event": 24,
+  "fqi_iters": 50,
+  "gamma": 0.985,
+  "bins": 7,
+  "dataset_transitions": 4416,
+  "train_last": {
+    "iter": 50,
+    "bellman_mse": 0.0019875667057931423,
+    "q_abs_mean": 0.21011169254779816
+  },
+  "evaluation": {
+    "episodes": [
+      {
+        "event": "Saudi Arabian Grand Prix",
+        "episode": 0,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -52.54896999999997
+      },
+      {
+        "event": "Saudi Arabian Grand Prix",
+        "episode": 1,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -52.54896999999997
+      },
+      {
+        "event": "Saudi Arabian Grand Prix",
+        "episode": 2,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -52.54896999999997
+      },
+      {
+        "event": "Saudi Arabian Grand Prix",
+        "episode": 3,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -52.54896999999997
+      },
+      {
+        "event": "Saudi Arabian Grand Prix",
+        "episode": 4,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -52.54896999999997
+      },
+      {
+        "event": "Monaco Grand Prix",
+        "episode": 0,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -60.89140600000005
+      },
+      {
+        "event": "Monaco Grand Prix",
+        "episode": 1,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -60.89140600000005
+      },
+      {
+        "event": "Monaco Grand Prix",
+        "episode": 2,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -60.89140600000005
+      },
+      {
+        "event": "Monaco Grand Prix",
+        "episode": 3,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -60.89140600000005
+      },
+      {
+        "event": "Monaco Grand Prix",
+        "episode": 4,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -60.89140600000005
+      },
+      {
+        "event": "United States Grand Prix",
+        "episode": 0,
+        "position": 17,
+        "points": 0.0,
+        "total_reward": -57.181072518716576
+      },
+      {
+        "event": "United States Grand Prix",
+        "episode": 1,
+        "position": 17,
+        "points": 0.0,
+        "total_reward": -57.181072518716576
+      },
+      {
+        "event": "United States Grand Prix",
+        "episode": 2,
+        "position": 17,
+        "points": 0.0,
+        "total_reward": -57.181072518716576
+      },
+      {
+        "event": "United States Grand Prix",
+        "episode": 3,
+        "position": 17,
+        "points": 0.0,
+        "total_reward": -57.181072518716576
+      },
+      {
+        "event": "United States Grand Prix",
+        "episode": 4,
+        "position": 17,
+        "points": 0.0,
+        "total_reward": -57.181072518716576
+      }
+    ],
+    "events": {
+      "Saudi Arabian Grand Prix": {
+        "mean_position": 2.0,
+        "mean_points": 18.0,
+        "mean_reward": -52.54896999999996
+      },
+      "Monaco Grand Prix": {
+        "mean_position": 2.0,
+        "mean_points": 18.0,
+        "mean_reward": -60.89140600000005
+      },
+      "United States Grand Prix": {
+        "mean_position": 17.0,
+        "mean_points": 0.0,
+        "mean_reward": -57.181072518716576
+      }
+    },
+    "aggregate": {
+      "mean_position": 7.0,
+      "mean_points": 12.0,
+      "mean_reward": -56.873816172905514
+    }
+  },
+  "artifacts": {
+    "dataset": "season_sim/rl/out/offline_fqi/mini_season_seed2026/offline_dataset.npz",
+    "train_log": "season_sim/rl/out/offline_fqi/mini_season_seed2026/train_log.jsonl",
+    "policy": "season_sim/rl/out/offline_fqi/mini_season_seed2026/policy_weights.npz"
+  }
+}

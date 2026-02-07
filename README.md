@@ -1,140 +1,98 @@
-# Heath — 2025 F1 Season RL + Telemetry Reconstruction
+# Heath - Mini-Season Telemetry Simulator + Validated Replay + Offline RL Baseline
 
-This repo builds a **reinforcement learning (RL) environment** to train an AI driver to win the 2025 F1 championship. The telemetry‑driven reconstruction provides the simulation backbone, validation, and race‑replay viewer. The end goal is **championship‑winning strategy**, not just visualization.
+This repository now ships a deterministic **mini-season** demo (3 races) with:
+- telemetry-driven reconstruction
+- validation metrics against reality
+- offline RL baseline (FQI)
+- replay viewer
 
-Telemetry and reconstruction are used to:
-- Calibrate realistic pace, tire degradation, and opponent behavior
-- Validate the simulator against real results
-- Provide an interactive race viewer for debugging strategy decisions
+Mini-season events:
+- `Saudi Arabian Grand Prix`
+- `Monaco Grand Prix`
+- `United States Grand Prix`
 
-## What’s implemented
-- **TracingInsights ingestion** via sparse/full sync
-- **Normalization** to Parquet (laptimes + telemetry)
-- **Track reference** generation from telemetry points
-- **Progress model** (`s(t)`) and race order reconstruction with gaps
-- **SC/VSC inference** from median speed drops
-- **Validation** against laptimes‑based finish order
-- **Web app**: race playback + track‑map view
-- **AI driver (offline)** injected into race frames for replay/analysis
-
-## RL Goal
-Train a **strategy‑optimized AI driver** that maximizes **season championship points**.  
-Action space focuses on **pit timing, tire choice, and target pace** under real race conditions (SC/VSC, incidents, traffic).
-
-Planned RL stack:
-- **Environment**: season‑level simulator (race state + season points)
-- **Policy**: offline RL / Bayesian optimization over strategy parameters
-- **Reward**: race points and championship points, penalties for DNFs/illegal actions
-
-
-## RL Training (Training 0)
-Baseline run using the current RL loop (general pretrain + per-race fine-tune).
-**Result label:** `training 0`
-**Summary:** strong on a few races, weak on many - this is a baseline to improve.
-
-Example output:
-```
-Pretraining for 3 epochs on 24 events...
-Pretrain epoch 1/3 done
-Pretrain epoch 2/3 done
-Pretrain epoch 3/3 done
-Starting Season Simulation (60 episodes/race)...
-Australian Grand Prix: P1 +25.0 pts (season 25.0)
-Chinese Grand Prix: P21 +0.0 pts (season 25.0)
-Japanese Grand Prix: P21 +0.0 pts (season 25.0)
-Bahrain Grand Prix: P21 +0.0 pts (season 25.0)
-Saudi Arabian Grand Prix: P2 +18.0 pts (season 43.0)
-Miami Grand Prix: P18 +0.0 pts (season 43.0)
-Emilia Romagna Grand Prix: P19 +0.0 pts (season 43.0)
-Monaco Grand Prix: P2 +18.0 pts (season 61.0)
-Spanish Grand Prix: P19 +0.0 pts (season 61.0)
-Canadian Grand Prix: P2 +18.0 pts (season 79.0)
-Austrian Grand Prix: P2 +18.0 pts (season 97.0)
-British Grand Prix: P17 +0.0 pts (season 97.0)
-Belgian Grand Prix: P6 +8.0 pts (season 105.0)
-Hungarian Grand Prix: P21 +0.0 pts (season 105.0)
-Dutch Grand Prix: P19 +0.0 pts (season 105.0)
-Italian Grand Prix: P20 +0.0 pts (season 105.0)
-Azerbaijan Grand Prix: P1 +25.0 pts (season 130.0)
-Singapore Grand Prix: P6 +8.0 pts (season 138.0)
-United States Grand Prix: P20 +0.0 pts (season 138.0)
-Mexico City Grand Prix: P20 +0.0 pts (season 138.0)
-Las Vegas Grand Prix: P3 +15.0 pts (season 153.0)
-Qatar Grand Prix: P2 +18.0 pts (season 171.0)
-Abu Dhabi Grand Prix: P21 +0.0 pts (season 171.0)
-Skipping Sao Paulo Grand Prix: No laptimes for event: Sao Paulo Grand Prix
-```
-
-## Requirements
-- Python 3.9+
-- pip
+## Quickstart
 
 Install dependencies:
-```
-python3 -m pip install pandas pyarrow flask
+
+```bash
+python3 -m pip install pandas pyarrow flask numpy
 ```
 
-## Data source
-This repo expects the TracingInsights 2025 dataset in:
-```
-season_sim/data/source/tracinginsights-2025
+Run everything:
+
+```bash
+make demo
 ```
 
-Sync full season:
-```
-python3 season_sim/ingest/source_sync.py --full
+`make demo` executes:
+1. build runtime parquet from shipped mini-season source data
+2. track reference generation
+3. telemetry progress projection
+4. SC/VSC inference
+5. race reconstruction
+6. validation report generation
+7. offline RL baseline training (FQI)
+8. race-frame generation for viewer
+9. launch viewer at [http://127.0.0.1:5000](http://127.0.0.1:5000)
+
+For pipeline only (no web server):
+
+```bash
+make demo-pipeline
 ```
 
-## Pipeline
-### 1) Normalize laptimes + telemetry
-```
-python3 season_sim/ingest/normalize_tracinginsights.py --laptimes
-python3 season_sim/ingest/normalize_tracinginsights.py --telemetry
+Validation only:
+
+```bash
+make demo-validate
 ```
 
-### 2) QA
-```
-python3 season_sim/ingest/qa_tracinginsights.py
+RL only:
+
+```bash
+make demo-rl
 ```
 
-### 3) Track reference + progress model
-```
-python3 season_sim/sim/track_reference.py
-python3 season_sim/sim/progress_model.py
-```
+## Shipped Demo Dataset
 
-### 4) SC/VSC inference
-```
-python3 season_sim/sim/sc_vsc_infer.py
-```
+Tracked source data lives in:
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/demo_data/mini_season/laptimes.parquet`
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/demo_data/mini_season/telemetry_2hz.parquet`
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/demo_data/mini_season/race_control_truth.parquet`
 
-### 5) Race reconstruction (all races)
-```
-python3 season_sim/sim/race_reconstruction.py
-```
+These are transformed into runtime partitions under ignored paths:
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/data/parquet/laptimes`
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/data/parquet/telemetry`
 
-### 6) Validation
-```
-python3 season_sim/sim/validate_reconstruction.py
-```
+## Headline Outputs
 
-## Web app (race playback + track map)
-Run:
-```
-python3 season_sim/webapp/app.py
-```
-Open:
-```
-http://127.0.0.1:5000
-```
+Validation:
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/data/cache/reconstruction/mini_season_validation.json`
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/data/cache/reconstruction/mini_season_validation.md`
 
-Controls:
-- **Event**: select race
-- **Stride**: downsample time bins for faster loads
-- **Speed**: playback speed
-- **Play / Pause**: animation controls
+Offline RL baseline:
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/rl/out/offline_fqi/mini_season_seed2026/train_log.jsonl`
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/rl/out/offline_fqi/mini_season_seed2026/results.json`
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/rl/out/offline_fqi/mini_season_seed2026/policy_weights.npz`
+
+Viewer frames:
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/data/cache/race_frames/*.jsonl`
+- `/Users/m1pro/Downloads/Projects/heath/season_sim/data/cache/race_frames/*.meta.json`
+
+## Core Interfaces
+
+- `make demo`
+- `python3 season_sim/demo/run_demo.py --events ... --fps 10 --seed 2026 --no-viewer --overwrite`
+- `python3 season_sim/sim/track_reference.py --events ... --overwrite`
+- `python3 season_sim/sim/progress_model.py --events ... --overwrite`
+- `python3 season_sim/sim/sc_vsc_infer.py --events ... --overwrite`
+- `python3 season_sim/sim/race_reconstruction.py --events ... --overwrite`
+- `python3 season_sim/sim/validate_reconstruction.py --events ...`
+- `python3 -m season_sim.rl.train_offline --events ... --seed 2026`
 
 ## Notes
-- Large data is excluded via `.gitignore` (`season_sim/data/source`, `parquet`, `cache`).
-- SC/VSC is inferred from telemetry speed drops (no explicit race_control files in dataset).
 
+- Existing full-season scripts are still available.
+- Demo flow is additive and centered on shipped mini-season data.
+- Large raw/full-season data remains ignored via `.gitignore`.
