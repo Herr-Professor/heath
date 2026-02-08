@@ -2,7 +2,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -60,7 +60,7 @@ def load_reconstruction(event: str) -> pd.DataFrame:
 def load_laptimes(event: str) -> pd.DataFrame:
     dataset = ds.dataset(str(LAPTIMES_ROOT), format="parquet", partitioning="hive")
     filt = (ds.field("event") == event) & (ds.field("session") == "Race")
-    table = dataset.to_table(columns=["event", "session", "driver", "lap", "time", "compound", "stint", "life"], filter=filt)
+    table = dataset.to_table(columns=["event", "session", "driver", "lap", "time", "compound", "stint", "life", "status"], filter=filt)
     return table.to_pandas()
 
 
@@ -193,7 +193,9 @@ def build_progress_series(times: np.ndarray, s_vals: np.ndarray, laps: np.ndarra
     return np.maximum.accumulate(progress)
 
 
-def build_driver_maps(laptimes: pd.DataFrame) -> Tuple[Dict[Tuple[str, int], str], Dict[Tuple[str, int], int], Dict[str, float], Dict[Tuple[str, int], bool]]:
+def build_driver_maps(
+    laptimes: pd.DataFrame,
+) -> Tuple[Dict[Tuple[str, int], str], Dict[Tuple[str, int], int], Dict[str, float], Dict[Tuple[str, int], bool], Dict[str, int]]:
     laptimes = laptimes.copy()
     laptimes["lap"] = pd.to_numeric(laptimes.get("lap"), errors="coerce")
     laptimes["time"] = pd.to_numeric(laptimes.get("time"), errors="coerce")
@@ -203,6 +205,8 @@ def build_driver_maps(laptimes: pd.DataFrame) -> Tuple[Dict[Tuple[str, int], str
     stint_map = {}
     mean_lap = {}
     pit_lap_map = {}
+    dnf_by_driver: Dict[str, int] = {}
+    race_max_lap = int(laptimes["lap"].max()) if not laptimes.empty else 0
 
     for driver, grp in laptimes.groupby("driver"):
         grp = grp.sort_values("lap")
@@ -210,6 +214,7 @@ def build_driver_maps(laptimes: pd.DataFrame) -> Tuple[Dict[Tuple[str, int], str
         mean = float(times.mean()) if not times.empty else 0.0
         std = float(times.std()) if len(times) > 1 else 0.0
         spike_thresh = mean + 3.0 * std if std > 0 else mean + 20.0
+        driver_max_lap = int(pd.to_numeric(grp["lap"], errors="coerce").dropna().max()) if not grp.empty else 0
 
         prev_stint = None
         for _, row in grp.iterrows():
@@ -234,13 +239,56 @@ def build_driver_maps(laptimes: pd.DataFrame) -> Tuple[Dict[Tuple[str, int], str
                 pit_lap_map[(driver, lap)] = True
 
         mean_lap[driver] = mean
+        # Heuristic DNF detection: substantially short of winner lap count.
+        if race_max_lap > 0 and driver_max_lap < (race_max_lap - 1):
+            dnf_by_driver[str(driver)] = int(driver_max_lap)
 
-    return compound_map, stint_map, mean_lap, pit_lap_map
+    return compound_map, stint_map, mean_lap, pit_lap_map, dnf_by_driver
 
 
-def generate_frames(event: str, fps: int, out_dir: Path) -> None:
+def load_fer_ai_replay(path: Path) -> Dict[str, object]:
+    payload = json.loads(path.read_text())
+    t = np.asarray(payload.get("t", []), dtype=float)
+    s = np.asarray(payload.get("s", []), dtype=float)
+    progress = np.asarray(payload.get("progress", []), dtype=float) if payload.get("progress") is not None else np.asarray([], dtype=float)
+    lap = np.asarray(payload.get("lap", []), dtype=float)
+    state = np.asarray(payload.get("state", []), dtype=object)
+    if len(t) == 0 or len(s) == 0 or len(lap) == 0:
+        raise ValueError(f"Invalid FER_AI replay file: {path}")
+
+    comp_raw = payload.get("compound_by_lap", {})
+    compound_by_lap = {}
+    if isinstance(comp_raw, dict):
+        for k, v in comp_raw.items():
+            try:
+                compound_by_lap[int(k)] = str(v)
+            except Exception:
+                continue
+
+    pit_laps = [int(x) for x in payload.get("pit_laps", [])]
+    return {
+        "t": t,
+        "s": s,
+        "progress": progress,
+        "lap": lap,
+        "state": state,
+        "compound_by_lap": compound_by_lap,
+        "pit_laps": pit_laps,
+        "track_length_m": float(payload.get("track_length_m", 0.0)) if payload.get("track_length_m") is not None else 0.0,
+    }
+
+
+def generate_frames(
+    event: str,
+    fps: int,
+    out_dir: Path,
+    fer_ai_replay_path: Optional[Path] = None,
+    output_slug: Optional[str] = None,
+) -> None:
     event_name = canonical_event_name(event)
     event_slug = canonical_event_slug(event_name)
+    if output_slug:
+        event_slug = str(output_slug).strip()
 
     recon = load_reconstruction(event_name)
     track, track_path = load_track(event_name, recon)
@@ -251,7 +299,7 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
     ref_points = track["ref_points"]
     track_len = float(track.get("total_length", 0.0))
 
-    compound_map, stint_map, mean_lap, pit_lap_map = build_driver_maps(laptimes)
+    compound_map, stint_map, mean_lap, pit_lap_map, dnf_by_driver = build_driver_maps(laptimes)
 
     direction = infer_event_direction(recon)
 
@@ -274,6 +322,8 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
     # precompute per driver series
     series = {}
     
+    driver_end_time: Dict[str, float] = {}
+
     # 1. Existing Drivers
     for d in drivers:
         df = recon[recon["driver"] == d].sort_values("time_bin")
@@ -294,22 +344,50 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
             "lap": lap,
             "state": state,
         }
+        driver_end_time[d] = float(np.max(t)) if len(t) else 0.0
 
     # 2. AI Driver Injection
     try:
-        from season_sim.sim.ai_driver import simulate_race
+        if fer_ai_replay_path is not None:
+            ai_data = load_fer_ai_replay(fer_ai_replay_path)
+        else:
+            from season_sim.sim.ai_driver import simulate_race
 
-        # Extract Race History (Time, State) for AI awareness
-        states_df = recon[["time_bin", "race_state"]].drop_duplicates().sort_values("time_bin")
-        race_history = list(zip(states_df["time_bin"], states_df["race_state"]))
-
-        ai_data = simulate_race(track_len, max_lap, race_history, laptimes, driver_code="FER_AI")
+            # Extract Race History (Time, State) for AI awareness
+            states_df = recon[["time_bin", "race_state"]].drop_duplicates().sort_values("time_bin")
+            race_history = list(zip(states_df["time_bin"], states_df["race_state"]))
+            ai_data = simulate_race(track_len, max_lap, race_history, laptimes, driver_code="FER_AI")
 
         ai_t = np.asarray(ai_data["t"], dtype=float)
         ai_s = np.asarray(ai_data["s"], dtype=float)
         ai_lap = np.asarray(ai_data["lap"], dtype=float)
 
-        ai_progress = build_progress_series(ai_t, ai_s, ai_lap, track_len, direction)
+        replay_progress = np.asarray(ai_data.get("progress", []), dtype=float)
+        replay_track_len = float(ai_data.get("track_length_m", 0.0) or 0.0)
+        if replay_progress.size == ai_t.size:
+            ai_progress = replay_progress.copy()
+            if replay_track_len > 1e-6 and track_len > 1e-6:
+                ai_progress = ai_progress * (track_len / replay_track_len)
+            ai_progress = np.maximum.accumulate(ai_progress)
+        elif fer_ai_replay_path is not None:
+            # Legacy replay fallback: build monotonic progress directly from lap/time.
+            ai_progress = np.zeros_like(ai_t, dtype=float)
+            for lap_val in np.unique(ai_lap):
+                mask = ai_lap == lap_val
+                if not np.any(mask):
+                    continue
+                t_lap = ai_t[mask]
+                t0 = float(np.min(t_lap))
+                t1 = float(np.max(t_lap))
+                if t1 <= t0:
+                    frac = np.zeros_like(t_lap, dtype=float)
+                else:
+                    frac = (t_lap - t0) / (t1 - t0)
+                    frac = np.clip(frac, 0.0, 1.0)
+                ai_progress[mask] = (float(lap_val) - 1.0) * track_len + frac * track_len
+            ai_progress = np.maximum.accumulate(ai_progress)
+        else:
+            ai_progress = build_progress_series(ai_t, ai_s, ai_lap, track_len, direction)
 
         series["FER_AI"] = {
             "t": ai_t,
@@ -317,6 +395,7 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
             "lap": ai_lap,
             "state": ai_data["state"],
         }
+        driver_end_time["FER_AI"] = float(np.max(ai_t)) if len(ai_t) else 0.0
 
         driver_meta.append({
             "abbr": "FER_AI",
@@ -326,17 +405,17 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
 
         drivers.append("FER_AI")
 
-        for l, comp in ai_data["compound_by_lap"].items():
+        for l, comp in ai_data.get("compound_by_lap", {}).items():
             compound_map[("FER_AI", int(l))] = comp
 
         for l in range(1, max_lap + 1):
             stint = 1
-            for pit_lap in ai_data["pit_laps"]:
+            for pit_lap in ai_data.get("pit_laps", []):
                 if l >= pit_lap:
                     stint += 1
             stint_map[("FER_AI", int(l))] = stint
 
-        for pit_lap in ai_data["pit_laps"]:
+        for pit_lap in ai_data.get("pit_laps", []):
             pit_lap_map[("FER_AI", int(pit_lap))] = True
             
     except ImportError:
@@ -395,6 +474,12 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
 
                 comp = compound_map.get((d, lap))
                 stint = stint_map.get((d, lap))
+                in_pit = bool(pit_lap_map.get((d, lap), False))
+                out_of_race = False
+                if d in dnf_by_driver:
+                    end_t = float(driver_end_time.get(d, 0.0))
+                    if t > (end_t + 5.0):
+                        out_of_race = True
 
                 x, y = s_to_xy(s_val, s_arr, ref_points)
                 drivers_list.append({
@@ -409,7 +494,8 @@ def generate_frames(event: str, fps: int, out_dir: Path) -> None:
                     "gap_to_leader": 0.0,
                     "gap_ahead": None,
                     "total_distance": total_dist_val,
-                    "in_pit": bool(pit_lap_map.get((d, lap), False)),
+                    "in_pit": in_pit,
+                    "out_of_race": out_of_race,
                 })
 
             # Compute ordering and gaps by total distance
@@ -438,10 +524,19 @@ def main() -> None:
     parser.add_argument("--event", required=True)
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--out-dir", default=str(RACE_FRAMES_ROOT))
+    parser.add_argument("--fer-ai-replay", default="", help="Optional FER_AI replay JSON from train_fer_ai.py")
+    parser.add_argument("--output-slug", default="", help="Optional output event slug; defaults to canonical event slug")
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir)
-    generate_frames(args.event, args.fps, out_dir)
+    replay_path = Path(args.fer_ai_replay) if args.fer_ai_replay else None
+    generate_frames(
+        args.event,
+        args.fps,
+        out_dir,
+        fer_ai_replay_path=replay_path,
+        output_slug=args.output_slug or None,
+    )
 
 
 if __name__ == "__main__":

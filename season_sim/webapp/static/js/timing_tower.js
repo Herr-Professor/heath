@@ -3,6 +3,8 @@
  * Handles: Live timing, intervals, gaps, fastest lap, position changes, pit status
  */
 
+import { rankDriversByProgress } from './race_order.js';
+
 export class TimingTower {
     constructor(container) {
         this.container = container;
@@ -35,17 +37,21 @@ export class TimingTower {
         this.update(this.lastFrame, this.lastPrevFrame); // Re-render if data exists
     }
 
-    selectDriver(driverId) {
+    selectDriver(driverId, options = {}) {
+        const { scroll = true } = options;
+        if (this.selectedDriver === driverId) return;
         this.selectedDriver = driverId;
-        this._updateSelection();
+        this._updateSelection(scroll);
     }
 
-    _updateSelection() {
+    _updateSelection(scroll = true) {
         const rows = this.container.querySelectorAll('.timing-row');
         rows.forEach(row => {
             if (row.dataset.driver === this.selectedDriver) {
                 row.classList.add('is-selected');
-                row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                if (scroll) {
+                    row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
             } else {
                 row.classList.remove('is-selected');
             }
@@ -75,19 +81,17 @@ export class TimingTower {
             if (bestDriver) this.fastestLapDriver = bestDriver;
         }
 
-        // Sort drivers
-        let sorted = [...frame.drivers];
+        // Normalize positions from race progress to avoid unstable source ordering.
+        let sorted = rankDriversByProgress(frame);
         if (this.sortMode === 'gap') {
             sorted.sort((a, b) => (a.gap_to_leader || 0) - (b.gap_to_leader || 0));
-        } else {
-            sorted.sort((a, b) => a.position - b.position);
         }
 
         // Detect position changes
         const positionChanges = {};
         if (prevFrame) {
             const prevPositions = {};
-            prevFrame.drivers.forEach(d => prevPositions[d.driver] = d.position);
+            rankDriversByProgress(prevFrame).forEach(d => prevPositions[d.driver] = d.position);
 
             sorted.forEach(d => {
                 const prev = prevPositions[d.driver];
@@ -143,7 +147,10 @@ export class TimingTower {
         let gapStr = 'LEADER';
         let intervalStr = '';
 
-        if (driver.position !== 1) {
+        if (driver.out_of_race) {
+            gapStr = 'OUT';
+            intervalStr = '';
+        } else if (driver.position !== 1) {
             if (driver.gap_to_leader != null) gapStr = `+${this._formatGap(driver.gap_to_leader)}`;
             if (driver.gap_ahead != null) intervalStr = `+${this._formatGap(driver.gap_ahead)}`;
         }
@@ -163,6 +170,7 @@ export class TimingTower {
             <div class="cell-name">
                 <span class="driver-code">${driver.driver}</span>
                 ${driver.in_pit ? '<span class="pit-badge">IN PIT</span>' : ''}
+                ${driver.out_of_race ? '<span class="pit-badge">OUT</span>' : ''}
                 ${driver.driver === this.fastestLapDriver ? '<span class="fl-badge">FL</span>' : ''}
             </div>
 

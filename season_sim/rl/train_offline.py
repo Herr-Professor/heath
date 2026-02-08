@@ -17,10 +17,10 @@ if str(ROOT) not in sys.path:
 from season_sim.common.events import MINI_SEASON_EVENTS, canonical_event_name
 from season_sim.rl.build_offline_dataset import build_offline_dataset
 from season_sim.rl.env import RaceEnv, RaceEnvConfig
-from season_sim.rl.offline_fqi import choose_action, save_policy, train_fqi
+from season_sim.rl.offline_fqi import Discretizer, choose_action, save_policy, train_fqi
 
 
-def evaluate_policy(events: Sequence[str], q_table: np.ndarray, discretizer, episodes: int, seed: int) -> Dict:
+def evaluate_policy(events: Sequence[str], action_fn, episodes: int, seed: int) -> Dict:
     rows = []
     for event_idx, event in enumerate(events):
         for ep in range(episodes):
@@ -30,7 +30,7 @@ def evaluate_policy(events: Sequence[str], q_table: np.ndarray, discretizer, epi
             total_reward = 0.0
             info = {}
             while not done:
-                action = choose_action(q_table, discretizer, obs)
+                action = int(action_fn(obs))
                 obs, reward, done, info = env.step(action)
                 total_reward += reward
             rows.append(
@@ -64,6 +64,36 @@ def evaluate_policy(events: Sequence[str], q_table: np.ndarray, discretizer, epi
         "mean_reward": float(np.mean([r["total_reward"] for r in rows])),
     }
     return out
+
+
+def fit_behavior_cloning(obs: np.ndarray, actions: np.ndarray, bins: int) -> Dict:
+    obs = np.asarray(obs, dtype=np.float32)
+    actions = np.asarray(actions, dtype=np.int32)
+    num_actions = int(np.max(actions) + 1)
+
+    discretizer = Discretizer.fit(obs, bins=bins)
+    state_ids = discretizer.transform(obs, create=True)
+    num_states = len(discretizer.id_to_state)
+
+    counts = np.zeros((num_states, num_actions), dtype=np.int64)
+    for sid, action in zip(state_ids, actions):
+        counts[int(sid), int(action)] += 1
+
+    state_best_action = np.argmax(counts, axis=1).astype(np.int32) if num_states else np.zeros((0,), dtype=np.int32)
+    global_best_action = int(np.argmax(np.bincount(actions, minlength=num_actions)))
+    return {
+        "discretizer": discretizer,
+        "state_best_action": state_best_action,
+        "global_best_action": global_best_action,
+    }
+
+
+def choose_bc_action(model: Dict, obs: np.ndarray) -> int:
+    discretizer: Discretizer = model["discretizer"]
+    sid = discretizer.transform(np.asarray(obs, dtype=np.float32)[None, :], create=False)[0]
+    if sid < 0 or sid >= len(model["state_best_action"]):
+        return int(model["global_best_action"])
+    return int(model["state_best_action"][sid])
 
 
 def parse_args() -> argparse.Namespace:
@@ -124,7 +154,44 @@ def main() -> None:
         for row in logs:
             f.write(json.dumps(row) + "\n")
 
-    eval_summary = evaluate_policy(events=events, q_table=q_table, discretizer=discretizer, episodes=args.eval_episodes, seed=args.seed)
+    eval_offline_fqi = evaluate_policy(
+        events=events,
+        action_fn=lambda o: choose_action(q_table, discretizer, o),
+        episodes=args.eval_episodes,
+        seed=args.seed,
+    )
+
+    bc_model = fit_behavior_cloning(obs=obs, actions=actions, bins=args.bins)
+    eval_behavior_cloning = evaluate_policy(
+        events=events,
+        action_fn=lambda o: choose_bc_action(bc_model, o),
+        episodes=args.eval_episodes,
+        seed=args.seed,
+    )
+
+    heuristic_action = 3
+    eval_heuristic = evaluate_policy(
+        events=events,
+        action_fn=lambda o: heuristic_action,
+        episodes=args.eval_episodes,
+        seed=args.seed,
+    )
+
+    rows = []
+    for policy_name, summary in (
+        ("offline_fqi", eval_offline_fqi),
+        ("behavior_cloning", eval_behavior_cloning),
+        ("heuristic", eval_heuristic),
+    ):
+        aggregate = summary.get("aggregate", {})
+        rows.append(
+            {
+                "policy": policy_name,
+                "mean_position": aggregate.get("mean_position"),
+                "mean_points": aggregate.get("mean_points"),
+                "mean_reward": aggregate.get("mean_reward"),
+            }
+        )
 
     results = {
         "seed": int(args.seed),
@@ -135,7 +202,12 @@ def main() -> None:
         "bins": int(args.bins),
         "dataset_transitions": int(len(actions)),
         "train_last": logs[-1] if logs else None,
-        "evaluation": eval_summary,
+        "evaluation": {
+            "rows": rows,
+            "offline_fqi": eval_offline_fqi,
+            "behavior_cloning": eval_behavior_cloning,
+            "heuristic": eval_heuristic,
+        },
         "artifacts": {
             "dataset": str(dataset_path),
             "train_log": str(log_path),

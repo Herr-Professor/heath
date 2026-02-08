@@ -1,0 +1,59 @@
+{
+  "event": "Saudi Arabian Grand Prix",
+  "event_slug": "Saudi_Arabian_Grand_Prix",
+  "round": 18,
+  "epsilon": 0.14782608695652172,
+  "fqi_iters": 120,
+  "gamma": 0.988,
+  "bins": 9,
+  "evaluation": {
+    "aggregate": {
+      "mean_position": 2.0,
+      "mean_points": 18.0,
+      "mean_reward": -29.69570762791462,
+      "mean_total_time_s": 4769.570762791461
+    },
+    "episodes": [
+      {
+        "episode": 0,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -29.69570762791462,
+        "total_time_s": 4769.570762791461
+      },
+      {
+        "episode": 1,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -29.69570762791462,
+        "total_time_s": 4769.570762791461
+      },
+      {
+        "episode": 2,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -29.69570762791462,
+        "total_time_s": 4769.570762791461
+      },
+      {
+        "episode": 3,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -29.69570762791462,
+        "total_time_s": 4769.570762791461
+      },
+      {
+        "episode": 4,
+        "position": 2,
+        "points": 18.0,
+        "total_reward": -29.69570762791462,
+        "total_time_s": 4769.570762791461
+      }
+    ]
+  },
+  "artifacts": {
+    "policy": "season_sim/rl/out/fer_ai/Saudi_Arabian_Grand_Prix_seed2026/training_018/policy_weights.npz",
+    "train_log": "season_sim/rl/out/fer_ai/Saudi_Arabian_Grand_Prix_seed2026/training_018/train_log.jsonl",
+    "dataset": "season_sim/rl/out/fer_ai/Saudi_Arabian_Grand_Prix_seed2026/training_018/offline_dataset.npz"
+  }
+}

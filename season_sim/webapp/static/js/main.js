@@ -11,6 +11,7 @@ import { TimingTower } from './timing_tower.js';
 import { TelemetryPanel } from './telemetry.js';
 import { Controls } from './controls.js';
 import { Overlays } from './overlays.js';
+import { findLeaderDriverId, rankDriversByProgress } from './race_order.js';
 
 class RaceReplayApp {
     constructor() {
@@ -108,6 +109,14 @@ class RaceReplayApp {
             this.elements.fullscreenBtn.addEventListener('click', () => this._toggleFullscreen());
         }
 
+        // Timing tower sort controls
+        document.querySelectorAll('.tower-controls [data-sort]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.sort || 'position';
+                this.timingTower.setSortMode(mode);
+            });
+        });
+
         // Canvas interactions (zoom/pan)
         this._setupCanvasInteractions();
     }
@@ -195,6 +204,8 @@ class RaceReplayApp {
 
         // Stop current playback
         this._pause();
+        this.followDriver = null;
+        this.timingTower.selectDriver(null, { scroll: false });
 
         try {
             // Show loading state
@@ -233,6 +244,7 @@ class RaceReplayApp {
             if (this.telemetry && meta.track_length_m) {
                 this.telemetry.trackLength = meta.track_length_m;
             }
+            this.telemetry.setTrackDirection(meta.track_direction);
 
             // Update UI
             if (this.elements.trackName) {
@@ -382,6 +394,7 @@ class RaceReplayApp {
         if (!frame || !renderFrame) return;
 
         const prevFrame = this.lastFrame;
+        const focusDriverId = this._resolveFocusDriver(frame);
 
         // Render track
         const raceState = frame.race_state || 'GREEN';
@@ -395,19 +408,24 @@ class RaceReplayApp {
         // Render cars
         if (transform) {
             const spacedFrame = this._applyPackSpacing(renderFrame);
+            const visibleDrivers = (spacedFrame.drivers || []).filter(d => !d.in_pit && !d.out_of_race);
+            const visibleFrame = { ...spacedFrame, drivers: visibleDrivers };
             this.carRenderer.render(
                 this.trackRenderer.ctx,
-                spacedFrame,
+                visibleFrame,
                 transform,
                 {
                     showTrails: this.showTrails,
-                    followDriver: this.followDriver
+                    followDriver: focusDriverId
                 }
             );
         }
 
         // Update timing tower
         this.timingTower.update(frame, prevFrame);
+        if (!this.followDriver && focusDriverId) {
+            this.timingTower.selectDriver(focusDriverId, { scroll: false });
+        }
 
         // Update telemetry
         this.telemetry.update(frame, prevFrame);
@@ -432,8 +450,8 @@ class RaceReplayApp {
         }
 
         // Follow driver camera
-        if (this.followDriver && transform) {
-            const followed = renderFrame.drivers.find(d => d.driver === this.followDriver);
+        if (focusDriverId && transform) {
+            const followed = renderFrame.drivers.find(d => d.driver === focusDriverId);
             if (followed) {
                 const [sx, sy] = this.carRenderer.getDriverScreenPosition(followed, transform);
                 const centerX = this.elements.trackCanvas.width / (2 * (window.devicePixelRatio || 1));
@@ -451,6 +469,14 @@ class RaceReplayApp {
         }
 
         this.lastFrame = frame;
+    }
+
+    _resolveFocusDriver(frame) {
+        if (this.followDriver) return this.followDriver;
+        const ranked = rankDriversByProgress(frame);
+        const activeLeader = ranked.find(d => !d.in_pit && !d.out_of_race);
+        if (activeLeader) return activeLeader.driver;
+        return findLeaderDriverId(frame);
     }
 
     _isGridActive(frame) {

@@ -31,6 +31,29 @@ class TestEnvDeterminism(unittest.TestCase):
 
         self.assertEqual(traj1, traj2)
 
+    def test_observation_modes_hide_oracle_features(self):
+        event = MINI_SEASON_EVENTS[0]
+        try:
+            env_oracle = RaceEnv(event, config=RaceEnvConfig(seed=2026, noise_std=0.0, observation_mode="oracle"))
+            env_team = RaceEnv(event, config=RaceEnvConfig(seed=2026, noise_std=0.0, observation_mode="team_wall"))
+            env_delay = RaceEnv(
+                event,
+                config=RaceEnvConfig(seed=2026, noise_std=0.0, observation_mode="broadcast_delay", telemetry_delay_s=120.0),
+            )
+        except Exception as exc:
+            self.skipTest(f"Data unavailable for env test: {exc}")
+
+        self.assertIn("soft_base", env_oracle.observation_fields)
+        self.assertNotIn("soft_base", env_team.observation_fields)
+        self.assertEqual(env_team.observation_fields, env_delay.observation_fields)
+        self.assertGreater(len(env_oracle._obs()), len(env_team._obs()))
+
+        delayed_start = env_delay.reset()
+        delayed_next, _, _, _ = env_delay.step(0)
+        self.assertAlmostEqual(float(delayed_start[2]), float(delayed_next[2]), places=6)
+        self.assertAlmostEqual(float(delayed_start[3]), float(delayed_next[3]), places=6)
+        self.assertAlmostEqual(float(delayed_start[4]), float(delayed_next[4]), places=6)
+
 
 if __name__ == "__main__":
     unittest.main()

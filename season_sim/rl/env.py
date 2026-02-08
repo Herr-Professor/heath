@@ -27,13 +27,15 @@ class RaceEnvConfig:
     illegal_pace_penalty: float = 5.0
     noise_std: float = 0.0
     pace_deltas: Tuple[float, float, float] = (-0.7, 0.0, 0.7)
+    observation_mode: str = "team_wall"
+    telemetry_delay_s: float = 5.0
     seed: int = 42
 
 
 class RaceEnv:
     """Race-level environment with deterministic step/reset interface."""
 
-    observation_fields = (
+    _BASE_OBSERVATION_FIELDS = (
         "lap_frac",
         "tire_age_norm",
         "gap_leader_s",
@@ -47,6 +49,8 @@ class RaceEnv:
         "state_vsc",
         "track_length_m",
         "pit_loss_s",
+    )
+    _ORACLE_EXTRA_FIELDS = (
         "soft_base",
         "soft_deg",
         "medium_base",
@@ -69,6 +73,9 @@ class RaceEnv:
         self.driver_code = driver_code
         self.config = config or RaceEnvConfig()
         self.rng = np.random.default_rng(self.config.seed)
+        self.observation_mode = self._normalize_observation_mode(self.config.observation_mode)
+        self.observation_fields = self._observation_fields_for_mode(self.observation_mode)
+        self.broadcast_history: List[Tuple[float, str, float, float, int]] = []
 
         self.laptimes = self._load_laptimes()
         self.track_length = self._load_track_length()
@@ -90,9 +97,26 @@ class RaceEnv:
             "pace_levels": list(self.config.pace_deltas),
             "pit_flag": [0, 1],
             "compounds": list(self.compounds),
+            "observation_mode": self.observation_mode,
+            "observation_fields": list(self.observation_fields),
         }
 
         self.reset()
+
+    @staticmethod
+    def _normalize_observation_mode(mode: str) -> str:
+        normalized = str(mode or "team_wall").strip().lower()
+        allowed = {"oracle", "team_wall", "broadcast_delay"}
+        if normalized not in allowed:
+            allowed_txt = ", ".join(sorted(allowed))
+            raise ValueError(f"Unsupported observation_mode={mode!r}. Allowed: {allowed_txt}")
+        return normalized
+
+    @classmethod
+    def _observation_fields_for_mode(cls, mode: str) -> Tuple[str, ...]:
+        if mode == "oracle":
+            return cls._BASE_OBSERVATION_FIELDS + cls._ORACLE_EXTRA_FIELDS
+        return cls._BASE_OBSERVATION_FIELDS
 
     def _load_track_length(self) -> float:
         path = self.cache_root / "track_reference" / f"{self.event}__Race.json"
@@ -164,6 +188,28 @@ class RaceEnv:
             gap_ahead = max(0.0, ai_time - opp_times[position - 2])
         return float(gap_leader), float(gap_ahead), int(position)
 
+    def _record_broadcast_state(self) -> None:
+        state = self._state_at_time(self.time)
+        gap_leader, gap_ahead, position = self._estimate_gaps()
+        self.broadcast_history.append((float(self.time), str(state), float(gap_leader), float(gap_ahead), int(position)))
+
+    def _delayed_state(self) -> Tuple[str, float, float, int]:
+        if not self.broadcast_history:
+            state = self._state_at_time(self.time)
+            gap_leader, gap_ahead, position = self._estimate_gaps()
+            return state, gap_leader, gap_ahead, position
+
+        delay_s = max(0.0, float(self.config.telemetry_delay_s))
+        target = float(self.time - delay_s)
+        chosen = self.broadcast_history[0]
+        for item in self.broadcast_history:
+            if item[0] <= target:
+                chosen = item
+            else:
+                break
+        _, state, gap_leader, gap_ahead, position = chosen
+        return str(state), float(gap_leader), float(gap_ahead), int(position)
+
     def _build_action_map(self) -> List[Tuple[int, int, int]]:
         actions: List[Tuple[int, int, int]] = []
         for pace_idx in range(len(self.config.pace_deltas)):
@@ -179,36 +225,41 @@ class RaceEnv:
         self.compounds_used: Set[str] = {self.compound}
         self.time = 0.0
         self.done = False
+        self.broadcast_history = []
+        self._record_broadcast_state()
         return self._obs()
 
     def _obs(self) -> np.ndarray:
         lap_frac = self.lap / max(1, self.total_laps)
         tire_norm = self.tire_age / 40.0
         comp_onehot = [1.0 if self.compound == c else 0.0 for c in self.compounds]
-        state = self._state_at_time(self.time)
+        if self.observation_mode == "broadcast_delay":
+            state, gap_leader, gap_ahead, position = self._delayed_state()
+        else:
+            state = self._state_at_time(self.time)
+            gap_leader, gap_ahead, position = self._estimate_gaps()
+
         state_onehot = [1.0 if state == "GREEN" else 0.0, 1.0 if state == "SC" else 0.0, 1.0 if state == "VSC" else 0.0]
-        gap_leader, gap_ahead, position = self._estimate_gaps()
 
-        comp_meta = []
-        for c in self.compounds:
-            model = self.compound_models.get(c, CompoundModel(self.base_pace, 0.05))
-            comp_meta.extend([float(model.base), float(model.deg)])
+        obs = [
+            lap_frac,
+            tire_norm,
+            gap_leader,
+            gap_ahead,
+            float(position),
+            *comp_onehot,
+            *state_onehot,
+            float(self.track_length),
+            float(self.config.pit_loss),
+        ]
+        if self.observation_mode == "oracle":
+            comp_meta = []
+            for c in self.compounds:
+                model = self.compound_models.get(c, CompoundModel(self.base_pace, 0.05))
+                comp_meta.extend([float(model.base), float(model.deg)])
+            obs.extend(comp_meta)
 
-        return np.array(
-            [
-                lap_frac,
-                tire_norm,
-                gap_leader,
-                gap_ahead,
-                float(position),
-                *comp_onehot,
-                *state_onehot,
-                float(self.track_length),
-                float(self.config.pit_loss),
-                *comp_meta,
-            ],
-            dtype=float,
-        )
+        return np.array(obs, dtype=float)
 
     def step(self, action_idx: int):
         if self.done:
@@ -217,6 +268,8 @@ class RaceEnv:
         pace_idx, pit, comp_idx = self.action_map[action_idx]
         pace_delta = self.config.pace_deltas[pace_idx]
         state = self._state_at_time(self.time)
+        completed_lap = int(self.lap)
+        compound_before_step = str(self.compound)
 
         if pit:
             self.compound = self.compounds[comp_idx]
@@ -238,11 +291,23 @@ class RaceEnv:
             pit_factor = 0.6 if state == "SC" else 0.8 if state == "VSC" else 1.0
             lap_time += self.config.pit_loss * pit_factor
 
-        self.time += max(40.0, float(lap_time))
+        lap_time = max(40.0, float(lap_time))
+        self.time += lap_time
         self.tire_age += 1
         self.lap += 1
+        self._record_broadcast_state()
 
         reward = -float(lap_time) * 0.01
+        step_info = {
+            "action": {"pace_idx": int(pace_idx), "pit": int(pit), "compound_idx": int(comp_idx)},
+            "lap_completed": int(completed_lap),
+            "lap_time_s": float(lap_time),
+            "race_state": str(state),
+            "compound_before_lap": compound_before_step,
+            "compound_after_action": str(self.compound),
+            "pit_stop": bool(pit),
+            "cumulative_time_s": float(self.time),
+        }
 
         if self.lap > self.total_laps:
             self.done = True
@@ -258,11 +323,11 @@ class RaceEnv:
                 "total_time": float(self.time),
                 "legal_tyres": bool(legal_tyres),
                 "compounds_used": sorted(self.compounds_used),
-                "action": {"pace_idx": int(pace_idx), "pit": int(pit), "compound_idx": int(comp_idx)},
+                **step_info,
             }
             return self._obs(), float(reward), True, info
 
-        return self._obs(), float(reward), False, {"action": {"pace_idx": int(pace_idx), "pit": int(pit), "compound_idx": int(comp_idx)}}
+        return self._obs(), float(reward), False, step_info
 
     def _final_position(self, ai_time: float) -> int:
         times = list(self.opponent_times.values()) + [float(ai_time)]

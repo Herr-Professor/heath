@@ -1,0 +1,8 @@
+{
+  "event": "Saudi Arabian Grand Prix",
+  "round": 13,
+  "seed": 2026,
+  "epsilon": 0.2456521739130435,
+  "episodes_per_round": 96,
+  "transitions": 4800
+}

@@ -8,6 +8,6 @@
   "seed": 2026,
   "epsilon": 0.35,
   "transitions": 4416,
-  "obs_dim": 19,
+  "obs_dim": 13,
   "num_actions": 18
 }

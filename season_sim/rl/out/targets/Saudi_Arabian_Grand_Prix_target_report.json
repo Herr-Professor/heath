@@ -1,0 +1,11 @@
+{
+  "event": "Saudi Arabian Grand Prix",
+  "event_slug": "Saudi_Arabian_Grand_Prix",
+  "drivers": 19,
+  "laps_rows": 897,
+  "outputs": {
+    "laptimes_csv": "season_sim/rl/out/targets/Saudi_Arabian_Grand_Prix_laptimes.csv",
+    "driver_summary_csv": "season_sim/rl/out/targets/Saudi_Arabian_Grand_Prix_driver_summary.csv",
+    "report_md": "season_sim/rl/out/targets/Saudi_Arabian_Grand_Prix_target_report.md"
+  }
+}

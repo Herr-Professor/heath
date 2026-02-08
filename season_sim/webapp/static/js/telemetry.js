@@ -3,13 +3,18 @@
  * Handles: Driver stats, speed gauges, tire analysis, and battle context
  */
 
+import { rankDriversByProgress } from './race_order.js';
+
 export class TelemetryPanel {
     constructor(container) {
         this.container = container;
         this.driverColors = {};
         this.lastFrameData = {};
         this.trackLength = 5500;
+        this.trackDirection = 1;
         this.lastSpeeds = {};
+        this.rawSpeedHistory = [];
+        this.speedScale = 1;
         this.throttleHistory = {}; // Simulation state
 
         // Ensure container has grid class
@@ -20,14 +25,20 @@ export class TelemetryPanel {
         this.driverColors = colorMap;
     }
 
+    setTrackDirection(direction) {
+        const dir = Number(direction);
+        this.trackDirection = dir < 0 ? -1 : 1;
+    }
+
     update(frame, prevFrame = null) {
         if (!frame || !frame.drivers) return;
         if (frame.track_length) this.trackLength = frame.track_length;
         if (frame.track_length_m) this.trackLength = frame.track_length_m;
 
-        // Sort by position and take top 3 (or selected drivers if implemented)
-        const sorted = [...frame.drivers].sort((a, b) => a.position - b.position);
-        const focusDrivers = sorted.slice(0, 3);
+        // Normalize positions from race progress and show top 3.
+        const focusDrivers = rankDriversByProgress(frame)
+            .filter(d => !d.out_of_race && !d.in_pit)
+            .slice(0, 3);
 
         this.container.innerHTML = '';
 
@@ -44,10 +55,11 @@ export class TelemetryPanel {
         card.className = 'telemetry-card animate-slide-up';
 
         const color = this.driverColors[driver.driver] || '#888';
+        const prevSpeed = this.lastSpeeds[driver.driver] || 0;
         const speed = this._calculateSpeed(driver, frame, prevFrame);
         const gear = this._estimateGear(speed);
         const rpm = this._estimateRPM(speed, gear);
-        const { throttle, brake } = this._simulateInputs(driver, speed, prevFrame);
+        const { throttle, brake } = this._simulateInputs(speed, prevSpeed, prevFrame);
 
         // Tire Stats
         const stint = driver.stint || 1;
@@ -132,6 +144,10 @@ export class TelemetryPanel {
     }
 
     _calculateSpeed(driver, frame, prevFrame) {
+        if (driver.in_pit || driver.out_of_race) {
+            this.lastSpeeds[driver.driver] = 0;
+            return 0;
+        }
         if (!prevFrame || !prevFrame.drivers) return this.lastSpeeds[driver.driver] || 0;
 
         const prevDriver = prevFrame.drivers.find(d => d.driver === driver.driver);
@@ -140,17 +156,31 @@ export class TelemetryPanel {
         const dt = frame.t - prevFrame.t;
         if (dt <= 0 || dt > 2) return this.lastSpeeds[driver.driver] || 0;
 
-        let ds = driver.s - prevDriver.s;
-        if (ds < -4000) ds += this.trackLength; // Wrap around
+        const trackLen = Number.isFinite(this.trackLength) && this.trackLength > 0 ? this.trackLength : 5000;
+        let ds = NaN;
+        if (Number.isFinite(driver.total_distance) && Number.isFinite(prevDriver.total_distance)) {
+            ds = driver.total_distance - prevDriver.total_distance;
+        } else if (Number.isFinite(driver.s) && Number.isFinite(prevDriver.s)) {
+            ds = driver.s - prevDriver.s;
+            const wrapThreshold = trackLen * 0.5;
+            if (ds > wrapThreshold) ds -= trackLen;
+            if (ds < -wrapThreshold) ds += trackLen;
+        }
 
-        if (ds > 400 * dt) return this.lastSpeeds[driver.driver] || 0; // Filter jumps
+        // Some datasets encode increasing/decreasing track-s depending on direction.
+        ds *= this.trackDirection;
+        if (ds < 0) ds = Math.abs(ds);
 
-        const speedMs = ds / dt;
-        let speedKmh = speedMs * 3.6;
+        if (!Number.isFinite(ds)) return this.lastSpeeds[driver.driver] || 0;
 
-        // Smoothing
-        const lastSpeed = this.lastSpeeds[driver.driver] || speedKmh;
-        speedKmh = lastSpeed * 0.7 + speedKmh * 0.3; // Simple low-pass filter
+        const rawSpeed = (ds / dt) * 3.6;
+        if (!Number.isFinite(rawSpeed) || rawSpeed < 0) return this.lastSpeeds[driver.driver] || 0;
+
+        this._recordRawSpeed(rawSpeed);
+        const normalizedSpeed = this._normalizeRawSpeed(rawSpeed);
+        const lastSpeed = this.lastSpeeds[driver.driver] || normalizedSpeed;
+        const smoothed = lastSpeed * 0.6 + normalizedSpeed * 0.4;
+        const speedKmh = Math.max(0, Math.min(380, smoothed));
 
         this.lastSpeeds[driver.driver] = speedKmh;
         return speedKmh;
@@ -183,12 +213,11 @@ export class TelemetryPanel {
         return baseRPM + (Math.max(0, Math.min(1, offset / range)) * (peakRPM - baseRPM));
     }
 
-    _simulateInputs(driver, speed, prevFrame) {
+    _simulateInputs(speed, prevSpeed, prevFrame) {
         // Heuristic: accelerating if speed increased, braking if decreased
         // This is purely visual simulation as we lack raw telemetry
         if (!prevFrame) return { throttle: 0, brake: 0 };
 
-        const prevSpeed = this.lastSpeeds[driver.driver] || speed;
         const delta = speed - prevSpeed;
 
         let throttle = 0;
@@ -207,6 +236,31 @@ export class TelemetryPanel {
         }
 
         return { throttle, brake };
+    }
+
+    _recordRawSpeed(rawSpeed) {
+        if (!Number.isFinite(rawSpeed) || rawSpeed <= 0) return;
+        this.rawSpeedHistory.push(rawSpeed);
+        if (this.rawSpeedHistory.length > 180) {
+            this.rawSpeedHistory.shift();
+        }
+    }
+
+    _normalizeRawSpeed(rawSpeed) {
+        if (this.rawSpeedHistory.length < 12) {
+            return rawSpeed;
+        }
+
+        const sorted = [...this.rawSpeedHistory].sort((a, b) => a - b);
+        const idx = Math.floor((sorted.length - 1) * 0.95);
+        const p95 = sorted[idx] || rawSpeed;
+        const targetTopSpeed = 320;
+        const desiredScale = p95 > 420 ? (p95 / targetTopSpeed) : 1;
+
+        this.speedScale = this.speedScale * 0.85 + desiredScale * 0.15;
+        if (this.speedScale < 1) this.speedScale = 1;
+
+        return rawSpeed / this.speedScale;
     }
 
     _formatGap(gapValue) {

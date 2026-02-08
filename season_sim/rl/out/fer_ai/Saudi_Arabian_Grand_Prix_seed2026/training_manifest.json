@@ -1,0 +1,12 @@
+{
+  "event": "Saudi Arabian Grand Prix",
+  "event_slug": "Saudi_Arabian_Grand_Prix",
+  "seed": 2026,
+  "rounds": 24,
+  "best_round": 0,
+  "goal": "maximize mean_points, then minimize mean_position, then maximize mean_reward",
+  "outputs": {
+    "training_log": "season_sim/rl/out/fer_ai/Saudi_Arabian_Grand_Prix_seed2026/training_log.jsonl",
+    "best_round_dir": "season_sim/rl/out/fer_ai/Saudi_Arabian_Grand_Prix_seed2026/training_000"
+  }
+}

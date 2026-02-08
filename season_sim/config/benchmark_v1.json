@@ -1,0 +1,17 @@
+{
+  "version": "benchmark_v1",
+  "events": [
+    "Saudi Arabian Grand Prix",
+    "Monaco Grand Prix",
+    "United States Grand Prix"
+  ],
+  "seed": 2026,
+  "fps": 10,
+  "offline_rl": {
+    "episodes_per_event": 24,
+    "fqi_iters": 50,
+    "gamma": 0.985,
+    "bins": 7,
+    "eval_episodes": 5
+  }
+}
