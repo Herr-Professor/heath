@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Heath - FER_AI Lab</title>
+  <meta name="description" content="Inspect FER_AI training runs, rounds, and lap-by-lap strategy behavior." />
+  <link rel="stylesheet" href="/css/fer_ai_lab.css" />
+</head>
+
+<body>
+  <div class="lab-shell">
+    <header class="lab-header">
+      <div class="lab-brand">
+        <div class="lab-eyebrow">Heath RL Lab</div>
+        <h1 class="lab-title">FER_AI Training Lab</h1>
+        <p class="lab-subtitle">Round-by-round metrics, fitting diagnostics, and lap strategy traces from saved FER_AI runs.</p>
+      </div>
+      <div class="lab-actions">
+        <a class="btn btn-ghost" href="/">Race Viewer</a>
+      </div>
+    </header>
+
+    <section class="panel lab-toolbar">
+      <div class="lab-toolbar-group">
+        <label class="lab-label" for="run-select">Run</label>
+        <select id="run-select"></select>
+      </div>
+      <button class="btn btn-secondary" id="refresh-btn">Refresh Runs</button>
+      <div class="lab-run-meta" id="run-meta">No run loaded</div>
+    </section>
+
+    <main class="lab-grid">
+      <section class="panel lab-overview">
+        <div class="panel-header">
+          <span class="panel-title">Overview</span>
+        </div>
+        <div class="stat-grid">
+          <article class="stat-card">
+            <div class="stat-label">Best Round</div>
+            <div class="stat-value" id="best-round">-</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Best Mean Points</div>
+            <div class="stat-value" id="best-points">-</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Latest Epsilon</div>
+            <div class="stat-value" id="latest-epsilon">-</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Rounds</div>
+            <div class="stat-value" id="round-count">-</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel lab-curves">
+        <div class="panel-header">
+          <span class="panel-title">Training Curves</span>
+        </div>
+        <div class="chart-grid">
+          <article class="chart-card">
+            <div class="chart-card-header">
+              <span class="chart-title">Mean Points</span>
+              <span class="chart-value" id="points-current">-</span>
+            </div>
+            <div class="chart-stage" id="points-chart"></div>
+          </article>
+          <article class="chart-card">
+            <div class="chart-card-header">
+              <span class="chart-title">Mean Position</span>
+              <span class="chart-value" id="position-current">-</span>
+            </div>
+            <div class="chart-stage" id="position-chart"></div>
+          </article>
+          <article class="chart-card">
+            <div class="chart-card-header">
+              <span class="chart-title">Mean Reward</span>
+              <span class="chart-value" id="reward-current">-</span>
+            </div>
+            <div class="chart-stage" id="reward-chart"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel lab-rounds">
+        <div class="panel-header">
+          <span class="panel-title">Rounds</span>
+          <span class="badge badge-muted" id="selected-round-badge">No round selected</span>
+        </div>
+        <div class="table-wrap">
+          <table class="lab-table">
+            <thead>
+              <tr>
+                <th>Round</th>
+                <th>Epsilon</th>
+                <th>Points</th>
+                <th>Pos</th>
+                <th>Reward</th>
+                <th>Time</th>
+                <th>Episodes</th>
+              </tr>
+            </thead>
+            <tbody id="round-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel lab-round-detail">
+        <div class="panel-header">
+          <span class="panel-title">Selected Round</span>
+        </div>
+        <div class="detail-grid">
+          <article class="detail-card">
+            <div class="detail-label">Mean Points</div>
+            <div class="detail-value" id="round-points">-</div>
+          </article>
+          <article class="detail-card">
+            <div class="detail-label">Mean Position</div>
+            <div class="detail-value" id="round-position">-</div>
+          </article>
+          <article class="detail-card">
+            <div class="detail-label">Transitions</div>
+            <div class="detail-value" id="round-transitions">-</div>
+          </article>
+          <article class="detail-card">
+            <div class="detail-label">FQI Iters</div>
+            <div class="detail-value" id="round-iters">-</div>
+          </article>
+        </div>
+        <div class="chart-grid detail-charts">
+          <article class="chart-card">
+            <div class="chart-card-header">
+              <span class="chart-title">Bellman MSE</span>
+              <span class="chart-value" id="bellman-current">-</span>
+            </div>
+            <div class="chart-stage" id="bellman-chart"></div>
+          </article>
+          <article class="chart-card">
+            <div class="chart-card-header">
+              <span class="chart-title">Q |mean|</span>
+              <span class="chart-value" id="qabs-current">-</span>
+            </div>
+            <div class="chart-stage" id="qabs-chart"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel lab-playback">
+        <div class="panel-header">
+          <span class="panel-title">Circuit Playback</span>
+          <div class="playback-toolbar">
+            <div class="mode-switch" id="playback-mode">
+              <button class="btn btn-secondary is-active" data-mode="solo" type="button">FER_AI Only</button>
+              <button class="btn btn-secondary" data-mode="field" type="button">With Field</button>
+            </div>
+            <div class="view-switch" id="playback-view">
+              <button class="btn btn-ghost is-active" data-view="full" type="button">Full Circuit</button>
+              <button class="btn btn-ghost" data-view="follow" type="button">Follow Car</button>
+            </div>
+            <div class="speed-switch" id="playback-speed">
+              <button class="btn btn-ghost is-active" data-speed="1" type="button">1x</button>
+              <button class="btn btn-ghost" data-speed="2" type="button">2x</button>
+              <button class="btn btn-ghost" data-speed="4" type="button">4x</button>
+            </div>
+          </div>
+        </div>
+        <div class="playback-stage">
+          <div class="playback-canvas-panel">
+            <div class="playback-canvas-wrap">
+              <canvas id="playback-canvas"></canvas>
+            </div>
+            <div class="playback-controls">
+              <button class="btn btn-primary" id="playback-toggle" type="button">Play</button>
+              <div class="playback-timeline">
+                <div class="playback-time-row">
+                  <span id="playback-time-current">0:00.000</span>
+                  <span id="playback-time-total">0:00.000</span>
+                </div>
+                <input id="playback-scrubber" type="range" min="0" max="0" value="0" />
+              </div>
+            </div>
+          </div>
+          <aside class="playback-sidebar">
+            <div class="playback-driver-card">
+              <div class="driver-card-eyebrow">Live FER_AI Telemetry</div>
+              <div class="driver-card-name">FER_AI</div>
+              <div class="driver-card-team">Ferrari</div>
+            </div>
+            <div class="playback-metrics">
+              <article class="metric-card">
+                <div class="metric-label">Speed</div>
+                <div class="metric-value" id="metric-speed">-</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-label">Race Km</div>
+                <div class="metric-value" id="metric-race-km">-</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-label">Track Km</div>
+                <div class="metric-value" id="metric-track-km">-</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-label">Lap</div>
+                <div class="metric-value" id="metric-lap">-</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-label">Compound</div>
+                <div class="metric-value" id="metric-compound">-</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-label">State</div>
+                <div class="metric-value" id="metric-state">-</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-label">Position</div>
+                <div class="metric-value" id="metric-position">-</div>
+              </article>
+              <article class="metric-card">
+                <div class="metric-label">Gap Ahead</div>
+                <div class="metric-value" id="metric-gap-ahead">-</div>
+              </article>
+            </div>
+            <div class="playback-neighbors">
+              <div class="neighbors-title">Nearby Cars</div>
+              <div class="neighbors-list" id="neighbors-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="panel lab-episode">
+        <div class="panel-header">
+          <span class="panel-title">Episode Inspector</span>
+          <div class="episode-toolbar">
+            <label class="lab-label" for="episode-select">Episode</label>
+            <select id="episode-select"></select>
+          </div>
+        </div>
+        <div class="stat-grid episode-stats">
+          <article class="stat-card compact">
+            <div class="stat-label">Total Laps</div>
+            <div class="stat-value" id="episode-laps">-</div>
+          </article>
+          <article class="stat-card compact">
+            <div class="stat-label">Pit Stops</div>
+            <div class="stat-value" id="episode-pits">-</div>
+          </article>
+          <article class="stat-card compact">
+            <div class="stat-label">Avg Lap Time</div>
+            <div class="stat-value" id="episode-avg-lap">-</div>
+          </article>
+          <article class="stat-card compact">
+            <div class="stat-label">Result</div>
+            <div class="stat-value" id="episode-result">-</div>
+          </article>
+        </div>
+        <div class="episode-strip" id="episode-strip"></div>
+        <div class="table-wrap trace-wrap">
+          <table class="lab-table trace-table">
+            <thead>
+              <tr>
+                <th>Lap</th>
+                <th>State</th>
+                <th>Action</th>
+                <th>Compound</th>
+                <th>Pit</th>
+                <th>Lap Time</th>
+                <th>Cumulative</th>
+              </tr>
+            </thead>
+            <tbody id="episode-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="/js/fer_ai_lab.js"></script>
+</body>
+
+</html>

@@ -82,7 +82,7 @@ export class CarRenderer {
         // Update last positions for smooth rotation even when trails are off
         this.lastPositions = {};
         frame.drivers.forEach(d => {
-            this.lastPositions[d.driver] = { x: d.x, y: d.y };
+            this.lastPositions[d.driver] = { x: d.x, y: d.y, screen: Boolean(d.screen) };
         });
     }
 
